@@ -87,7 +87,7 @@ export async function runIsolatedCode(
       [`--max-old-space-size=${maxMemoryMb}`, "-e", bootstrap],
       {
         stdio: ["pipe", "pipe", "pipe"],
-        env: {}, // Zero environment secrets
+        env: { NODE_ENV: "production" } as NodeJS.ProcessEnv, // Zero environment secrets
       }
     );
 
