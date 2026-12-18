@@ -14,10 +14,11 @@ export function InviteMemberModal({ isOpen, onClose }: InviteMemberModalProps) {
   const [role, setRole] = useState<WorkspaceMember["role"]>("editor");
   const [isCopied, setIsCopied] = useState(false);
   const [isSent, setIsSent] = useState(false);
+  const [inviteToken] = useState(() => Math.random().toString(36).slice(2, 10));
 
   if (!isOpen) return null;
 
-  const inviteLink = `https://app.ovra.in/join?token=inv_${Date.now()}`;
+  const inviteLink = `https://app.ovra.in/join?token=inv_${inviteToken}`;
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();

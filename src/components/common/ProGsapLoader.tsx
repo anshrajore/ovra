@@ -25,14 +25,18 @@ export function ProGsapLoader({ onComplete, autoDismiss = true }: ProGsapLoaderP
 
     // Respect session so returning users don't get blocked
     if (autoDismiss && sessionStorage.getItem("ovra_loader_seen")) {
-      setVisible(false);
-      onComplete?.();
-      return;
+      const t = setTimeout(() => {
+        setVisible(false);
+        onComplete?.();
+      }, 0);
+      return () => clearTimeout(t);
     }
 
-    setDimension({
-      width: window.innerWidth,
-      height: window.innerHeight,
+    const initRaf = requestAnimationFrame(() => {
+      setDimension({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      });
     });
 
     const handleResize = () => {
@@ -51,6 +55,7 @@ export function ProGsapLoader({ onComplete, autoDismiss = true }: ProGsapLoaderP
     }, 2200);
 
     return () => {
+      cancelAnimationFrame(initRaf);
       window.removeEventListener("resize", handleResize);
       clearTimeout(safetyTimer);
     };

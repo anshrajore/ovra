@@ -67,6 +67,7 @@ export function CanvasHeader({
 }: CanvasHeaderProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(workflowName);
+  const [prevWorkflowName, setPrevWorkflowName] = useState(workflowName);
   const [isPublished, setIsPublished] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -74,9 +75,10 @@ export function CanvasHeader({
 
   const menuRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  if (workflowName !== prevWorkflowName) {
+    setPrevWorkflowName(workflowName);
     setName(workflowName);
-  }, [workflowName]);
+  }
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {

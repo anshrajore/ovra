@@ -45,16 +45,16 @@ export function NodeInspectorModal({
   const [activeTab, setActiveTab] = useState<"params" | "io" | "json">("params");
   const [isTesting, setIsTesting] = useState(false);
   const [copiedPayload, setCopiedPayload] = useState(false);
+  const [prevNodeId, setPrevNodeId] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (node) {
-      const def = nodeRegistry.getNode(node.type);
-      const defaultConfig = def?.manifest.configSchema
-        ? SchemaHelper.getDefaultConfig(def.manifest.configSchema)
-        : getDefaultConfig(node.type);
-      setConfig(node.config && Object.keys(node.config).length > 0 ? node.config : defaultConfig);
-    }
-  }, [node]);
+  if (node && node.id !== prevNodeId) {
+    setPrevNodeId(node.id);
+    const def = nodeRegistry.getNode(node.type);
+    const defaultConfig = def?.manifest.configSchema
+      ? SchemaHelper.getDefaultConfig(def.manifest.configSchema)
+      : getDefaultConfig(node.type);
+    setConfig(node.config && Object.keys(node.config).length > 0 ? node.config : defaultConfig);
+  }
 
   if (!node) return null;
 

@@ -75,7 +75,7 @@ export function UniversalNodePickerModal({
 
   const handleSelectNode = (manifest: NodeManifest) => {
     const newNode: WorkflowNodeData = {
-      id: `node_${Date.now()}`,
+      id: `node_${crypto.randomUUID().slice(0, 8)}`,
       type: manifest.id as any,
       label: manifest.name,
       subtitle: manifest.description,

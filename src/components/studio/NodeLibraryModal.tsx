@@ -129,7 +129,7 @@ export function NodeLibraryModal({
 
   const handleSelectNode = (template: (typeof availableNodes)[0]) => {
     const newNode: WorkflowNodeData = {
-      id: `node_${Date.now()}`,
+      id: `node_${crypto.randomUUID().slice(0, 8)}`,
       type: template.type,
       label: template.label,
       subtitle: template.subtitle,

@@ -66,8 +66,10 @@ export function PlumbArcaNavbar() {
     } catch (e) {
       // In case client initialization is local preview
       if (localStorage.getItem("ovra_session_active") === "true") {
-        setIsSignedIn(true);
-        setUserEmail(storeUser.email);
+        Promise.resolve().then(() => {
+          setIsSignedIn(true);
+          setUserEmail(storeUser.email);
+        });
       }
     }
   }, [storeUser.email]);

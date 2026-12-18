@@ -361,7 +361,7 @@ export default function TemplatesPage() {
   const handleUseTemplate = (tpl: TemplateItem) => {
     const newWf: WorkflowDefinition = {
       ...JSON.parse(JSON.stringify(tpl.workflow)),
-      id: `wf_${Date.now()}`,
+      id: `wf_${crypto.randomUUID().slice(0, 8)}`,
       workspaceId: activeWorkspace.id,
       name: tpl.title,
       status: "draft",

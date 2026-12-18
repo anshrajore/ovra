@@ -58,7 +58,7 @@ export function VersionHistoryDrawer({
       <div className="flex-1 overflow-y-auto p-5 space-y-3">
         {versions.length === 0 ? (
           <div className="p-8 text-center text-gray-400 text-xs">
-            No published versions yet. Click the orange "Publish" button to create version 1.
+            No published versions yet. Click the orange &ldquo;Publish&rdquo; button to create version 1.
           </div>
         ) : (
           versions.map((v) => (

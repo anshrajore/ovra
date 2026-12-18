@@ -66,7 +66,7 @@ export function AIAssistantDrawer({
     const textToUse = customPrompt || prompt;
     if (!textToUse.trim()) return;
 
-    const userMsgId = `usr_${Date.now()}`;
+    const userMsgId = `usr_${crypto.randomUUID().slice(0, 8)}`;
     setMessages((prev) => [
       ...prev,
       { id: userMsgId, role: "user", content: textToUse },
