@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type WorkspaceRole = "owner" | "admin" | "editor" | "operator" | "viewer";
 
@@ -61,7 +61,7 @@ export async function requireSessionContext(
   }
 
   try {
-    const supabase = await getSupabaseServerClient();
+    const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.auth.getUser();
     if (error || !data?.user) {
       return {

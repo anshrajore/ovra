@@ -8,7 +8,7 @@ import { hasRequiredRole } from "../auth-guard";
 // Mock Supabase server client to simulate Org A vs Org B sessions
 let mockUser: any = null;
 vi.mock("@/lib/supabase/server", () => ({
-  getSupabaseServerClient: async () => ({
+  createSupabaseServerClient: async () => ({
     auth: {
       getUser: async () => ({
         data: { user: mockUser },
