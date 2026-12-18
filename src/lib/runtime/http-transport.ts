@@ -1,6 +1,4 @@
 import crypto from "crypto";
-import dns from "dns/promises";
-import net from "net";
 import { OVRAExecutionError, OVRARetryPolicy, OVRAFileRef } from "./types";
 
 export interface SafeFetchOptions {
@@ -88,20 +86,30 @@ function tryParseNumericIPv4(host: string): [number, number, number, number] | n
   return null;
 }
 
+function isIPv4String(ip: string): boolean {
+  const parts = ip.split(".");
+  if (parts.length !== 4) return false;
+  return parts.every((p) => /^\d{1,3}$/.test(p) && Number(p) >= 0 && Number(p) <= 255);
+}
+
+function isIPv6String(ip: string): boolean {
+  return ip.includes(":") && /^[0-9a-f:.]+$/i.test(ip);
+}
+
 export function isPrivateOrReservedIp(ipRaw: string): boolean {
   const ip = ipRaw.replace(/^\[|\]$/g, "").split("%")[0].toLowerCase();
-  if (net.isIPv4(ip)) {
+  if (isIPv4String(ip)) {
     const [a, b, c, d] = ip.split(".").map(Number);
     return isPrivateIPv4Octets(a, b, c, d);
   }
-  if (net.isIPv6(ip)) {
+  if (isIPv6String(ip)) {
     if (ip === "::1" || ip === "::" || ip === "0:0:0:0:0:0:0:1" || ip === "0:0:0:0:0:0:0:0") {
       return true;
     }
     // IPv4-mapped IPv6: ::ffff:127.0.0.1 or ::ffff:7f00:1
     if (ip.startsWith("::ffff:")) {
       const rest = ip.slice(7);
-      if (net.isIPv4(rest)) {
+      if (isIPv4String(rest)) {
         const [a, b, c, d] = rest.split(".").map(Number);
         return isPrivateIPv4Octets(a, b, c, d);
       }
@@ -153,7 +161,7 @@ export function validateUrlEgress(rawUrl: string): { safe: boolean; reason?: str
       return { safe: false, reason: `Destination IP ${host} belongs to a reserved/private IPv4 range.` };
     }
 
-    if (net.isIP(host) && isPrivateOrReservedIp(host)) {
+    if ((isIPv4String(host) || isIPv6String(host)) && isPrivateOrReservedIp(host)) {
       return { safe: false, reason: `Destination IP ${host} belongs to a reserved/private range.` };
     }
 
@@ -175,14 +183,20 @@ export async function validateUrlAndDnsEgress(
 
   const parsed = new URL(rawUrl);
   const host = parsed.hostname.replace(/^\[|\]$/g, "");
-  if (net.isIP(host)) {
+  if (isIPv4String(host) || isIPv6String(host)) {
     return { safe: true, resolvedIps: [host] };
   }
 
   try {
-    const records = lookupFn
-      ? await lookupFn(host)
-      : await dns.lookup(host, { all: true });
+    let records: Array<{ address: string; family: number }> = [];
+    if (lookupFn) {
+      records = await lookupFn(host);
+    } else if (typeof window === "undefined") {
+      const dns = await import(/* webpackIgnore: true */ "dns/promises");
+      records = await dns.lookup(host, { all: true });
+    } else {
+      return { safe: true, resolvedIps: [] };
+    }
 
     if (!records || records.length === 0) {
       return { safe: false, reason: `DNS resolution returned no records for ${host}.` };
