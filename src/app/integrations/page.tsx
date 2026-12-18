@@ -226,15 +226,13 @@ export default function IntegrationsPage() {
 
                     {/* Footer Actions */}
                     <div className="mt-5 pt-3 border-t border-gray-100 flex items-center justify-between">
-                      <a
-                        href={item.docsUrl}
-                        target="_blank"
-                        rel="noreferrer"
+                      <Link
+                        href="/developers"
                         className="text-[11px] text-gray-500 hover:text-gray-900 flex items-center gap-1 font-medium"
                       >
                         Docs
                         <ExternalLink className="w-3 h-3" />
-                      </a>
+                      </Link>
 
                       <Link
                         href="/credentials"
