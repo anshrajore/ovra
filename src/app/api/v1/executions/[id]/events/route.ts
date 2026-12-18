@@ -8,7 +8,63 @@ export async function GET(
   try {
     const { id } = await params;
     const { searchParams } = new URL(request.url);
-    const since = parseInt(searchParams.get("since") || "0", 10);
+    const lastEventId = request.headers.get("last-event-id");
+    const since = parseInt(
+      searchParams.get("since") || lastEventId || "0",
+      10
+    );
+
+    const accept = request.headers.get("accept") || "";
+    const stream = searchParams.get("stream") === "true" || accept.includes("text/event-stream");
+
+    if (stream) {
+      const encoder = new TextEncoder();
+      const readable = new ReadableStream({
+        async start(controller) {
+          const initialEvents = await supabaseRealtimeProvider.getEventsSince(id, since);
+          for (const evt of initialEvents) {
+            const payload = `id: ${evt.sequenceNumber}\nevent: ${evt.type}\ndata: ${JSON.stringify(evt)}\n\n`;
+            controller.enqueue(encoder.encode(payload));
+          }
+
+          const unsubscribe = supabaseRealtimeProvider.subscribe(id, (evt) => {
+            try {
+              const payload = `id: ${evt.sequenceNumber}\nevent: ${evt.type}\ndata: ${JSON.stringify(evt)}\n\n`;
+              controller.enqueue(encoder.encode(payload));
+            } catch {
+              // Ignore closed stream backpressure
+            }
+          });
+
+          const heartbeat = setInterval(() => {
+            try {
+              controller.enqueue(encoder.encode(`: keepalive\n\n`));
+            } catch {
+              clearInterval(heartbeat);
+              unsubscribe();
+            }
+          }, 15000);
+
+          request.signal.addEventListener("abort", () => {
+            clearInterval(heartbeat);
+            unsubscribe();
+            try {
+              controller.close();
+            } catch {
+              // already closed
+            }
+          });
+        },
+      });
+
+      return new Response(readable, {
+        headers: {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-cache, no-transform",
+          Connection: "keep-alive",
+        },
+      });
+    }
 
     const events = await supabaseRealtimeProvider.getEventsSince(id, since);
 
@@ -23,7 +79,7 @@ export async function GET(
     });
   } catch (error: any) {
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch execution events" },
+      { success: false, error: error?.message || "Failed to fetch execution events" },
       { status: 500 }
     );
   }
