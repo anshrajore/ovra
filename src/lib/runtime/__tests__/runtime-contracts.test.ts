@@ -121,7 +121,8 @@ export async function runRuntimeContractTests(): Promise<{ passed: boolean; deta
     id: "wf_test_vertical_slice",
     name: "Enterprise Vertical Slice Test",
     description: "Manual -> IF -> Set Fields -> Slack",
-    status: "published",
+    status: "active",
+    lastSavedAt: "2026-11-10T00:00:00Z",
     version: 1,
     workspaceId: "ws_test_enterprise",
     nodes: [
@@ -207,7 +208,8 @@ export async function runRuntimeContractTests(): Promise<{ passed: boolean; deta
     id: "wf_test_error_handling",
     name: "Error Boundary & Recovery Route Test",
     description: "Start -> Blocked SSRF (onError=continue_error_output) -> Recovery Node",
-    status: "published",
+    status: "active",
+    lastSavedAt: "2026-11-10T00:00:00Z",
     version: 1,
     workspaceId: "ws_test_enterprise",
     nodes: [
@@ -259,7 +261,8 @@ export async function runRuntimeContractTests(): Promise<{ passed: boolean; deta
     id: "wf_test_merge_dag",
     name: "DAG Multi-Branch Convergence Test",
     description: "Start -> (Branch A, Branch B) -> Merge",
-    status: "published",
+    status: "active",
+    lastSavedAt: "2026-11-10T00:00:00Z",
     version: 1,
     workspaceId: "ws_test_enterprise",
     nodes: [
@@ -395,7 +398,8 @@ export async function runRuntimeContractTests(): Promise<{ passed: boolean; deta
     id: "wf_test_sheets_email",
     name: "Customer Onboarding: Sheet -> Email Alert",
     description: "Start -> Append to Google Sheet -> Send Confirmation Email",
-    status: "published",
+    status: "active",
+    lastSavedAt: "2026-11-10T00:00:00Z",
     version: 1,
     workspaceId: "ws_test_enterprise",
     nodes: [
