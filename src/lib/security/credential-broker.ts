@@ -26,7 +26,8 @@ interface EncryptedEnvelope {
 
 class CredentialBrokerImpl implements CredentialProvider {
   private kekVersion = 1;
-  // Local in-memory fallback store for offline/demo/dev modes
+  private refreshLocks = new Map<string, Promise<Record<string, string>>>();
+  // Local in-memory fallback store for offline/dev/test modes
   private memoryVault = new Map<string, {
     credentialId: string;
     workspaceId: string;
@@ -40,10 +41,18 @@ class CredentialBrokerImpl implements CredentialProvider {
   }>();
 
   /**
-   * Derive the Key Encryption Key (KEK) from environment
+   * Derive the Key Encryption Key (KEK) from environment.
+   * Fails fast in production if OVRA_CREDENTIAL_KEK is not configured.
    */
-  private getKek(): Buffer {
-    const raw = process.env.OVRA_CREDENTIAL_KEK || process.env.SUPABASE_SERVICE_ROLE_KEY || "ovra-default-master-kek-32-chars-long!";
+  private getKek(overrideRaw?: string): Buffer {
+    const raw =
+      overrideRaw ||
+      process.env.OVRA_CREDENTIAL_KEK ||
+      (process.env.NODE_ENV !== "production" ? "ovra-dev-only-ephemeral-kek-32b!" : "");
+
+    if (!raw) {
+      throw new Error("SECURITY_CONFIG_ERROR: OVRA_CREDENTIAL_KEK must be configured in production.");
+    }
     return crypto.createHash("sha256").update(raw).digest();
   }
 
@@ -286,6 +295,77 @@ class CredentialBrokerImpl implements CredentialProvider {
       return Boolean(mem);
     }
   }
+
+  /**
+   * Re-wrap DEK under a rotated KEK without re-encrypting the secret payload.
+   */
+  public rotateEnvelopeKek(
+    envelopeJson: string,
+    newKekRaw: string,
+    newVersion: number
+  ): string {
+    const oldKek = this.getKek();
+    const newKek = this.getKek(newKekRaw);
+    const envelope: EncryptedEnvelope = JSON.parse(envelopeJson);
+
+    const dekDecipher = crypto.createDecipheriv(ALGORITHM, oldKek, Buffer.from(envelope.dekIv, "hex"));
+    dekDecipher.setAuthTag(Buffer.from(envelope.dekTag, "hex"));
+    const dek = Buffer.concat([
+      dekDecipher.update(Buffer.from(envelope.encryptedDek, "hex")),
+      dekDecipher.final(),
+    ]);
+
+    const newDekIv = crypto.randomBytes(IV_LENGTH);
+    const dekCipher = crypto.createCipheriv(ALGORITHM, newKek, newDekIv);
+    const newEncryptedDek = Buffer.concat([dekCipher.update(dek), dekCipher.final()]);
+
+    const rotated: EncryptedEnvelope = {
+      ...envelope,
+      version: newVersion,
+      encryptedDek: newEncryptedDek.toString("hex"),
+      dekIv: newDekIv.toString("hex"),
+      dekTag: dekCipher.getAuthTag().toString("hex"),
+    };
+    return JSON.stringify(rotated);
+  }
+
+  /**
+   * Single-flight OAuth2 token refresh with per-credential mutex locking.
+   */
+  public async refreshOAuthWithLock(
+    credentialId: string,
+    refresher: () => Promise<Record<string, string>>
+  ): Promise<Record<string, string>> {
+    const inflight = this.refreshLocks.get(credentialId);
+    if (inflight) return inflight;
+
+    const task = refresher().finally(() => {
+      this.refreshLocks.delete(credentialId);
+    });
+    this.refreshLocks.set(credentialId, task);
+    return task;
+  }
+}
+
+export function redactSecrets(value: unknown): unknown {
+  if (typeof value === "string") {
+    return value
+      .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, "$1[REDACTED]")
+      .replace(/(xoxb-|sk-live-|sk_test_|AIza)[A-Za-z0-9_-]+/g, "[REDACTED]");
+  }
+  if (Array.isArray(value)) return value.map(redactSecrets);
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (/secret|token|password|apiKey|authorization|dek|ciphertext/i.test(k)) {
+        out[k] = "[REDACTED]";
+      } else {
+        out[k] = redactSecrets(v);
+      }
+    }
+    return out;
+  }
+  return value;
 }
 
 export const credentialBroker = new CredentialBrokerImpl();
