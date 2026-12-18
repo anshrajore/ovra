@@ -193,7 +193,7 @@ export function StudioHeader({ onOpenAIStudio }: StudioHeaderProps) {
                         <span className="text-gray-500">{item.action}</span>
                       </div>
                       <span className="font-medium text-gray-800 block pl-5 truncate">
-                        "{item.targetTitle}"
+                        &ldquo;{item.targetTitle}&rdquo;
                       </span>
                     </div>
                   ))}
@@ -253,16 +253,14 @@ export function StudioHeader({ onOpenAIStudio }: StudioHeaderProps) {
                     <span>API Credentials Vault</span>
                   </Link>
 
-                  <a
-                    href="https://github.com/anshrajore/ovra"
-                    target="_blank"
-                    rel="noreferrer"
+                  <Link
+                    href="/developers"
                     onClick={() => setIsUserMenuOpen(false)}
                     className="flex items-center gap-2 px-3 py-2 text-gray-700 hover:text-gray-950 hover:bg-gray-50 rounded-xl font-medium transition-colors"
                   >
                     <ExternalLink className="w-4 h-4 text-gray-400" />
-                    <span>GitHub Repository</span>
-                  </a>
+                    <span>Developer Docs</span>
+                  </Link>
                 </div>
               </div>
             )}
