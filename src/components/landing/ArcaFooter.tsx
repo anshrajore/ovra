@@ -90,7 +90,7 @@ export function ArcaFooter() {
             <h4 className="font-bold text-white uppercase tracking-wider mb-4">Developers</h4>
             <ul className="space-y-2.5 text-white/60">
               <li>
-                <Link href="/developers" className="hover:text-white transition-colors">API Docs</Link>
+                <Link href="/developers" className="hover:text-white transition-colors">Documentation</Link>
               </li>
               <li>
                 <Link href="/developers/api-keys" className="hover:text-white transition-colors">API Keys</Link>

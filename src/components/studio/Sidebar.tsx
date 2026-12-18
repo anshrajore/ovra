@@ -47,7 +47,6 @@ export function StudioSidebar({
     { id: "workflows", label: "Workflows", href: "/workflows", icon: Workflow },
     { id: "ai-studio", label: "AI Studio", href: "/ai-studio", icon: Sparkles },
     { id: "testlab", label: "TestLab", href: "/testlab", icon: FlaskConical },
-    { id: "developers", label: "Developers", href: "/developers", icon: Terminal },
     { id: "executions", label: "Executions", href: "/executions", icon: PlayCircle },
     { id: "templates", label: "Templates", href: "/templates", icon: LayoutGrid },
     { id: "integrations", label: "Integrations", href: "/integrations", icon: Layers },
@@ -201,6 +200,16 @@ export function StudioSidebar({
           >
             Upgrade <ArrowRight className="w-3 h-3" />
           </button>
+        </div>
+
+        {/* Sidebar Footer: Documentation */}
+        <div className="pt-3 mt-2 border-t border-gray-200/70 flex items-center justify-between px-2 text-[11px] text-gray-500">
+          <Link href="/developers" className="hover:text-gray-900 font-medium transition-colors">
+            Documentation
+          </Link>
+          <Link href="/privacy" className="hover:text-gray-900 transition-colors">
+            Privacy
+          </Link>
         </div>
       </aside>
 
