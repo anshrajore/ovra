@@ -14,24 +14,31 @@ export const db = client ? drizzle(client, { schema }) : null;
 
 /**
  * Execute a query within tenant-isolated Row-Level Security context.
- * Sets transaction-local variables `ovra.workspace_id` and `ovra.user_id`.
+ * Sets transaction-local variables `app.current_tenant_id`, `ovra.workspace_id`, and `ovra.user_id`.
  */
 export async function withTenantContext<T>(
   workspaceId: string,
-  userId?: string,
+  userId?: string | ((tx: unknown) => Promise<T>),
   callback?: (tx: unknown) => Promise<T>
 ): Promise<T> {
   const cb = typeof userId === "function" ? userId : callback;
   const resolvedUserId = typeof userId === "string" ? userId : "";
 
-  if (!db || !client || !cb) {
-    // In local development or preview without direct DATABASE_URL, invoke fallback
-    if (cb) return await cb(null);
-    throw new Error("Database client not configured");
+  if (!cb) {
+    throw new Error("withTenantContext requires a callback");
+  }
+
+  if (!db || !client) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("DATABASE_UNCONFIGURED: Refusing tenant query without PostgreSQL connection in production.");
+    }
+    return await cb(null);
   }
 
   return await db.transaction(async (tx) => {
-    // Set transaction-local GUC parameters for RLS
+    await tx.execute(
+      sql`SELECT set_config('app.current_tenant_id', ${workspaceId}, true)`
+    );
     await tx.execute(
       sql`SELECT set_config('ovra.workspace_id', ${workspaceId}, true)`
     );
