@@ -148,7 +148,7 @@ export async function executeDAGWorkflow(
         // Gather inputs by port from upstream edges
         const inEdges = incomingEdges.get(nodeId) || [];
         const inputPorts: INodeExecutionData[][] = [[]];
-        if (inEdges.length === 0) {
+        if (inEdges.length === 0 || nodeId === options.startFromNodeId) {
           inputPorts[0] = options.triggerItems || [{ json: {} }];
         } else {
           inEdges.forEach((edge, edgeIdx) => {
