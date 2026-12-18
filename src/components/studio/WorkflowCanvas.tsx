@@ -22,7 +22,6 @@ import { nodeTypes } from "./CustomNodes";
 import { FloatingToolbar } from "./FloatingToolbar";
 import { NodeInspectorModal } from "./NodeInspectorModal";
 import { CodeModal } from "./CodeModal";
-import { AIStudioModal } from "./AIStudioModal";
 import { UniversalNodePickerModal } from "./UniversalNodePickerModal";
 import { OpenAPIImportModal } from "./OpenAPIImportModal";
 import { CanvasHeader } from "./CanvasHeader";
@@ -58,13 +57,13 @@ export function WorkflowCanvas({
 
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [isCodeModalOpen, setIsCodeModalOpen] = useState(false);
-  const [isAIStudioOpen, setIsAIStudioOpen] = useState(false);
   const [isNodeLibraryOpen, setIsNodeLibraryOpen] = useState(false);
   const [isOpenOpenAPIModal, setIsOpenOpenAPIModal] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "unsaved">("saved");
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const copiedNodeRef = useRef<WorkflowNodeData | null>(null);
 
   // Convert workflow data to React Flow nodes
   const initialNodes: Node[] = useMemo(() => {
@@ -262,6 +261,52 @@ export function WorkflowCanvas({
     },
     [nodes, edges, workflow.nodes, selectedNodeId, setNodes, setEdges, pushHistory]
   );
+
+  // Copy/Paste/Save/Undo/Redo Keyboard Shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        handleSave();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
+        e.preventDefault();
+        handleUndo();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && e.shiftKey) {
+        e.preventDefault();
+        handleRedo();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "c" && selectedNodeId) {
+        const found = workflow.nodes.find((n) => n.id === selectedNodeId);
+        if (found) copiedNodeRef.current = JSON.parse(JSON.stringify(found));
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "v" && copiedNodeRef.current) {
+        e.preventDefault();
+        const copied = copiedNodeRef.current;
+        const newId = `node_${Date.now()}`;
+        const newWfNode: WorkflowNodeData = {
+          ...JSON.parse(JSON.stringify(copied)),
+          id: newId,
+          label: `${copied.label} (Pasted)`,
+          status: "idle",
+        };
+        const newCanvasNode: Node = {
+          id: newId,
+          type: newWfNode.type,
+          position: { x: 260, y: 260 },
+          data: { label: newWfNode.label, subtitle: newWfNode.subtitle, status: "idle" },
+        };
+        const nextNodes = [...nodes, newCanvasNode];
+        const nextWfNodes = [...workflow.nodes, newWfNode];
+        setNodes(nextNodes);
+        setWorkflow((w) => ({ ...w, nodes: nextWfNodes }));
+        setSelectedNodeId(newId);
+        pushHistory(nextNodes, edges, nextWfNodes);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleSave, handleUndo, handleRedo, selectedNodeId, workflow.nodes, nodes, edges, setNodes, pushHistory]);
 
   // Update Node Config
   const handleUpdateNodeConfig = useCallback(
@@ -861,13 +906,6 @@ export function WorkflowCanvas({
         workflow={workflow}
         isOpen={isCodeModalOpen}
         onClose={() => setIsCodeModalOpen(false)}
-      />
-
-      {/* AI Studio Generator Modal */}
-      <AIStudioModal
-        isOpen={isAIStudioOpen}
-        onClose={() => setIsAIStudioOpen(false)}
-        onApplyWorkflow={handleApplyWorkflow}
       />
 
       {/* Universal Node Picker Modal */}
