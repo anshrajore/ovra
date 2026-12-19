@@ -413,15 +413,7 @@ class AppStore {
       version: 1,
       workspaceId: this.activeWorkspaceId,
       lastSavedAt: "Just now",
-      nodes: [
-        {
-          id: "node_trigger",
-          type: "core.webhook",
-          label: "Webhook",
-          subtitle: "Trigger on inbound HTTP request",
-          status: "idle",
-        },
-      ],
+      nodes: [],
       edges: [],
     };
     this.workflows.unshift(newWf);
