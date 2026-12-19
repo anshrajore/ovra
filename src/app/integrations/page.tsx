@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { StudioHeader } from "@/components/studio/Header";
 import { StudioSidebar } from "@/components/studio/Sidebar";
+import { GoogleWorkspaceCard } from "@/components/credentials/GoogleWorkspaceCard";
 import { useAppStore } from "@/lib/store/use-app-store";
 
 interface IntegrationItem {
@@ -97,6 +98,7 @@ const INTEGRATIONS_CATALOG: IntegrationItem[] = [
 
 export default function IntegrationsPage() {
   const store = useAppStore();
+  const activeWorkspace = store.getActiveWorkspace();
   const credentials = store.getCredentials();
   const [searchQuery, setSearchQuery] = useState("");
   const [category, setCategory] = useState<string>("all");
@@ -147,9 +149,12 @@ export default function IntegrationsPage() {
                 Integrations Directory
               </h1>
               <p className="text-xs text-gray-500 mt-1">
-                Plug-and-play connectors for AI foundations, Indian payments, messaging, and cloud databases.
+                Plug-and-play connectors for Google Workspace, AI foundations, Indian payments, messaging, and cloud databases.
               </p>
             </div>
+
+            {/* Direct Google Workspace OAuth2 Connection */}
+            <GoogleWorkspaceCard workspaceId={activeWorkspace.id} returnTo="/integrations" />
 
             {/* Filter Bar */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-ovra-border/60 shadow-2xs">
