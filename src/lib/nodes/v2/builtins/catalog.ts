@@ -27,10 +27,16 @@ import {
   googleSheetsTriggerNodeV2,
   googleCalendarTriggerNodeV2,
 } from "./google-workspace-admin";
+import { googleVaultNodeV2 } from "./google-vault";
+import { googleGroupsSettingsNodeV2 } from "./google-groups-settings";
+import { googleAppsScriptNodeV2 } from "./google-apps-script";
+import { googleFormsTriggerNodeV2 } from "./google-forms-trigger";
+import { googleChatTriggerNodeV2 } from "./google-chat-trigger";
+import { googleTasksTriggerNodeV2 } from "./google-tasks-trigger";
 import { whatsAppCloudNodeV2, razorpayNodeV2, upiNodeV2 } from "./india-connectors";
 
 /**
- * Browser-safe metadata catalog for all 30 built-in v2 nodes.
+ * Browser-safe metadata catalog for all 36 built-in v2 nodes.
  * Excludes server-only execution runners (such as child_process Code sandbox).
  */
 export const codeNodeDescriptionV2: INodeTypeDescription = {
@@ -89,6 +95,12 @@ export const BUILTIN_NODE_CATALOG_V2: INodeTypeDescription[] = [
   googleAdminDirectoryNodeV2.description,
   googleKeepNodeV2.description,
   googleClassroomNodeV2.description,
+  googleVaultNodeV2.description,
+  googleGroupsSettingsNodeV2.description,
+  googleAppsScriptNodeV2.description,
+  googleFormsTriggerNodeV2.description,
+  googleChatTriggerNodeV2.description,
+  googleTasksTriggerNodeV2.description,
   whatsAppCloudNodeV2.description,
   razorpayNodeV2.description,
   upiNodeV2.description,
