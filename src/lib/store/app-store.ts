@@ -207,13 +207,38 @@ class AppStore {
       if (u) this.user = JSON.parse(u);
 
       const w = localStorage.getItem("ovra_workspaces");
-      if (w) this.workspaces = JSON.parse(w);
+      if (w) {
+        const parsed = JSON.parse(w);
+        const legacyDemoWsIds = new Set([
+          "ws_team_workspace",
+          "ws_nayamarg",
+          "ws_enterprise",
+          "ws_personal",
+        ]);
+        const filtered = Array.isArray(parsed)
+          ? parsed.filter((item: Workspace) => !legacyDemoWsIds.has(item.id))
+          : [];
+        this.workspaces = filtered.length > 0 ? filtered : initialWorkspaces;
+      }
 
       const aw = localStorage.getItem("ovra_active_ws");
-      if (aw) this.activeWorkspaceId = aw;
+      if (aw) {
+        const validActive = this.workspaces.some((ws) => ws.id === aw);
+        this.activeWorkspaceId = validActive ? aw : this.workspaces[0]?.id || "ws_general";
+      }
 
       const m = localStorage.getItem("ovra_members");
-      if (m) this.members = JSON.parse(m);
+      if (m) {
+        const parsed = JSON.parse(m);
+        const demoEmails = new Set([
+          "priya.sharma@ovra.in",
+          "rahul.verma@partner.in",
+          "neha@enterprise.co.in",
+        ]);
+        this.members = Array.isArray(parsed)
+          ? parsed.filter((item: WorkspaceMember) => !demoEmails.has(item.email))
+          : initialMembers;
+      }
 
       const a = localStorage.getItem("ovra_activity");
       if (a) this.activities = JSON.parse(a);
