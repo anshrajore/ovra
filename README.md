@@ -11,12 +11,12 @@ Visual workflow automation and AI orchestration platform built with **Next.js Ap
 | `DatabaseProvider` | Drizzle ORM + PostgreSQL Row-Level Security (`app.current_tenant_id`) |
 | `CredentialProvider` | AES-256-GCM envelope encryption (per-credential DEK, KEK rotation, OAuth2 refresh mutex, secret redaction) |
 | `StorageProvider` | Large payload (>64 KiB) offloading and binary references |
-| `NodeDefinitionRegistry` | Zod-validated declarative REST + programmatic/trigger nodes with version pinning (30 built-ins) |
+| `NodeDefinitionRegistry` | Zod-validated declarative REST + programmatic/trigger nodes with version pinning (36 built-ins) |
 
-## Built-In Nodes (30)
+## Built-In Nodes (36)
 
 - **Core & Flow:** Webhook (test + production URLs), IF, Switch, Merge, Loop (`SplitInBatches`), Wait, HTTP Request (SSRF-guarded), Code (isolated child process), AI Agent (bounded iterations & token budget).
-- **Google Workspace (18):** Gmail, Gmail Trigger, Sheets, Sheets Trigger, Drive, Drive Trigger, Docs, Calendar, Calendar Trigger, Contacts, Forms, Tasks, Meet, Slides, Chat, Admin Directory, Keep, Classroom.
+- **Google Workspace (24):** Gmail, Gmail Trigger, Sheets, Sheets Trigger, Drive, Drive Trigger, Docs, Calendar, Calendar Trigger, Contacts, Forms, Forms Trigger, Tasks, Tasks Trigger, Meet, Slides, Chat, Chat Trigger, Admin Directory, Keep, Classroom, Vault, Groups Settings, Apps Script.
 - **India-First:** WhatsApp Business Cloud, Razorpay, UPI Intent / VPA.
 
 ## Security & Compliance
