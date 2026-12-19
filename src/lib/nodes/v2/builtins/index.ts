@@ -28,6 +28,12 @@ import {
   googleSheetsTriggerNodeV2,
   googleCalendarTriggerNodeV2,
 } from "./google-workspace-admin";
+import { googleVaultNodeV2 } from "./google-vault";
+import { googleGroupsSettingsNodeV2 } from "./google-groups-settings";
+import { googleAppsScriptNodeV2 } from "./google-apps-script";
+import { googleFormsTriggerNodeV2 } from "./google-forms-trigger";
+import { googleChatTriggerNodeV2 } from "./google-chat-trigger";
+import { googleTasksTriggerNodeV2 } from "./google-tasks-trigger";
 import { whatsAppCloudNodeV2, razorpayNodeV2, upiNodeV2 } from "./india-connectors";
 
 export const BUILTIN_NODES_V2 = [
@@ -58,6 +64,12 @@ export const BUILTIN_NODES_V2 = [
   googleAdminDirectoryNodeV2,
   googleKeepNodeV2,
   googleClassroomNodeV2,
+  googleVaultNodeV2,
+  googleGroupsSettingsNodeV2,
+  googleAppsScriptNodeV2,
+  googleFormsTriggerNodeV2,
+  googleChatTriggerNodeV2,
+  googleTasksTriggerNodeV2,
   whatsAppCloudNodeV2,
   razorpayNodeV2,
   upiNodeV2,
@@ -81,4 +93,10 @@ export * from "./ai-agent";
 export * from "./google-workspace";
 export * from "./google-workspace-extended";
 export * from "./google-workspace-admin";
+export * from "./google-vault";
+export * from "./google-groups-settings";
+export * from "./google-apps-script";
+export * from "./google-forms-trigger";
+export * from "./google-chat-trigger";
+export * from "./google-tasks-trigger";
 export * from "./india-connectors";
