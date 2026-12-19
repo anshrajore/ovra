@@ -67,8 +67,8 @@ describe("Phase 1: NodeDefinition Registry & Built-in Nodes", () => {
     ).toThrow(NodeRegistrationError);
   });
 
-  it("registers all 30 built-in nodes and ships a fixture workflow for each", () => {
-    expect(BUILTIN_NODES_V2.length).toBe(30);
+  it("registers all 36 built-in nodes and ships a fixture workflow for each", () => {
+    expect(BUILTIN_NODES_V2.length).toBe(36);
     for (const def of BUILTIN_NODES_V2) {
       expect(v2NodeRegistry.has(def.description.name)).toBe(true);
       expect(NODE_FIXTURE_WORKFLOWS[def.description.name]).toBeDefined();
