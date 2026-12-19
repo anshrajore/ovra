@@ -14,14 +14,14 @@
   - `/api/v1/nodes`, `/api/v1/nodes/test`, `/api/v1/test/runtime`
   - `/api/v1/credentials`, `/api/v1/webhooks/[triggerId]`
   - `/api/v1/connectors/openapi/import`, `/api/v1/privacy/erasure`
-  - `/api/v1/oauth/google/authorize`, `/api/v1/oauth/google/callback`, `/api/v1/oauth/google/status`, `/api/v1/oauth/google/test`, `/api/v1/oauth/google/disconnect`
+  - `/api/v1/oauth/google/authorize`, `/api/v1/oauth/google/callback`, `/api/v1/oauth/google/status`, `/api/v1/oauth/google/test`, `/api/v1/oauth/google/disconnect`, `/api/v1/oauth/google/spreadsheets`
 - **Database Schema (`src/lib/db/schema.ts`):** 33 `pgTable` definitions with SQL RLS policies (`0001_ovra_rls_policies.sql`, `0002_tenant_guc_and_dpdp.sql`).
 - **Node & Runtime Systems:**
-  - `src/lib/nodes/v2/`: 30 Zod-validated `NodeDefinition`s (9 core/flow/AI/code + 18 Google Workspace + 3 India-first).
+  - `src/lib/nodes/v2/`: 36 Zod-validated `NodeDefinition`s (9 core/flow/AI/code + 24 Google Workspace + 3 India-first).
   - `src/lib/node-platform/`: 15 legacy `OVRANodeDefinition`s.
   - `src/lib/runtime/`: `OVRAItem` + `safeFetch` SSRF transport + 4 runtime executors.
   - **Gap:** `WorkflowCanvas` (`src/components/studio/WorkflowCanvas.tsx`) still executes via `BoundedExecutionSimulator` (`src/lib/simulator/engine.ts`) instead of `executeDAGWorkflow` (`src/lib/engine/v2/dag-executor.ts`) + `BoundedWorkerQueue`.
-  - **Build Gap:** `UniversalNodePickerModal` (client component) imports `BUILTIN_NODES_V2` which pulls `code-sandbox.ts` (`child_process`), causing `next build` webpack failure until `code-sandbox.ts` is isolated server-side.
+  - **Build Gap (Resolved):** Client-safe `BUILTIN_NODE_CATALOG_V2` (`src/lib/nodes/v2/builtins/catalog.ts`) isolates `code-sandbox.ts` (`child_process`) strictly server-side.
 
 ---
 
@@ -31,9 +31,9 @@
 |---|---|---|---|---|---|
 | **Triggers: Webhook** | Test + Production URLs, method/path routing, signature verification | **partial** | `src/lib/nodes/v2/builtins/webhook.ts`, `src/app/api/v1/webhooks/[triggerId]/route.ts` (hardcodes `initialWorkflow.id`, lacks `/test/` route) | S | 5 |
 | **Triggers: Cron / Schedule** | Durable cron scheduler firing workflows in background | **missing** | `src/lib/node-platform/nodes/core-triggers.ts` (manifest only; no durable scheduler loop/worker) | M | 5 |
-| **Triggers: Polling** | Polling base class with static cursor state | **partial** | `src/lib/nodes/v2/builtins/google-workspace-admin.ts` (`poll()` defined on 4 Google triggers, no runner loop) | M | 4 |
-| **Triggers: Form / Chat** | Built-in hosted form & chat trigger nodes | **missing** | Not present in `src/lib/nodes/v2/` or `src/app/` | M | 3 |
-| **Triggers: App Events** | Native provider event triggers | **partial** | 4 Google polling triggers defined (`gmailTrigger`, `googleSheetsTrigger`, `googleDriveTrigger`, `googleCalendarTrigger`); not wired to scheduler | M | 4 |
+| **Triggers: Polling** | Polling base class with static cursor state | **partial** | `google-workspace-admin.ts` + `google-{forms,chat,tasks}-trigger.ts` (`poll()` defined on 7 Google triggers, no scheduler loop yet) | M | 4 |
+| **Triggers: Form / Chat** | Built-in hosted form & chat trigger nodes | **partial** | `ovra.googleFormsTrigger` and `ovra.googleChatTrigger` polling triggers implemented; native OVRA hosted form trigger pending | M | 3 |
+| **Triggers: App Events** | Native provider event triggers | **partial** | 7 Google polling triggers defined (`gmail`, `sheets`, `drive`, `calendar`, `forms`, `chat`, `tasks`); not wired to scheduler | M | 4 |
 | **Triggers: Error Trigger** | Dedicated `Error Trigger` node invoked by Error Workflow | **missing** | `BoundedWorkerQueue` has `onErrorWorkflowTrigger` hook (`src/lib/engine/v2/worker-queue.ts`), no `ovra.errorTrigger` node | S | 4 |
 | **Flow: IF & Switch** | Multi-port conditional routing (`true`/`false`, `0..n`) | **done** | `src/lib/nodes/v2/builtins/flow.ts` (`ifNodeV2`, `switchNodeV2`), `src/lib/nodes/v2/__tests__/registry-and-nodes.test.ts` | S | 5 |
 | **Flow: Merge & Loop** | Multi-parent Merge + SplitInBatches loop | **done** | `src/lib/nodes/v2/builtins/flow.ts` (`mergeNodeV2`, `loopNodeV2`) | S | 4 |
