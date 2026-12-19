@@ -4,6 +4,7 @@ import { registerBuiltinNodesV2 } from "@/lib/nodes/v2/builtins";
 import { executeDeclarativeNode } from "@/lib/nodes/v2/declarative-compiler";
 import { resolvePinnedVersion } from "@/lib/nodes/v2/versioning";
 import type { INodeExecutionContext, INodeExecutionData } from "@/lib/nodes/v2/types";
+import type { ExecutionEventPayload } from "@/lib/providers/realtime";
 
 export interface RetryConfig {
   maxTries?: number;
@@ -21,6 +22,7 @@ export interface DAGExecutionOptions {
   signal?: AbortSignal;
   getCredentials?: (name: string) => Promise<Record<string, string>>;
   httpRequest?: INodeExecutionContext["httpRequest"];
+  onEvent?: (event: ExecutionEventPayload) => void | Promise<void>;
 }
 
 export interface DAGNodeRunResult {
