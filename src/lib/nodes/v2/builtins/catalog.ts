@@ -33,10 +33,26 @@ import { googleAppsScriptNodeV2 } from "./google-apps-script";
 import { googleFormsTriggerNodeV2 } from "./google-forms-trigger";
 import { googleChatTriggerNodeV2 } from "./google-chat-trigger";
 import { googleTasksTriggerNodeV2 } from "./google-tasks-trigger";
+import { filterNodeV2 } from "./filter";
+import { aggregateNodeV2 } from "./aggregate";
+import { splitOutNodeV2 } from "./split-out";
+import { stopAndErrorNodeV2 } from "./stop-and-error";
+import { scheduleTriggerNodeV2 } from "./schedule-trigger";
+import { errorTriggerNodeV2 } from "./error-trigger";
+import { slackNodeV2 } from "./slack";
+import { discordNodeV2 } from "./discord";
+import { notionNodeV2 } from "./notion";
+import { githubNodeV2 } from "./github";
+import { stripeNodeV2 } from "./stripe";
+import { openAiNodeV2 } from "./openai";
+import { geminiNodeV2 } from "./gemini";
+import { anthropicNodeV2 } from "./anthropic";
+import { telegramNodeV2 } from "./telegram";
+import { resendNodeV2 } from "./resend";
 import { whatsAppCloudNodeV2, razorpayNodeV2, upiNodeV2 } from "./india-connectors";
 
 /**
- * Browser-safe metadata catalog for all 36 built-in v2 nodes.
+ * Browser-safe metadata catalog for all 52 built-in v2 nodes.
  * Excludes server-only execution runners (such as child_process Code sandbox).
  */
 export const codeNodeDescriptionV2: INodeTypeDescription = {
@@ -101,6 +117,22 @@ export const BUILTIN_NODE_CATALOG_V2: INodeTypeDescription[] = [
   googleFormsTriggerNodeV2.description,
   googleChatTriggerNodeV2.description,
   googleTasksTriggerNodeV2.description,
+  filterNodeV2.description,
+  aggregateNodeV2.description,
+  splitOutNodeV2.description,
+  stopAndErrorNodeV2.description,
+  scheduleTriggerNodeV2.description,
+  errorTriggerNodeV2.description,
+  slackNodeV2.description,
+  discordNodeV2.description,
+  notionNodeV2.description,
+  githubNodeV2.description,
+  stripeNodeV2.description,
+  openAiNodeV2.description,
+  geminiNodeV2.description,
+  anthropicNodeV2.description,
+  telegramNodeV2.description,
+  resendNodeV2.description,
   whatsAppCloudNodeV2.description,
   razorpayNodeV2.description,
   upiNodeV2.description,
