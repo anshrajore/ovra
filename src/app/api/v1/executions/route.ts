@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { defaultExecutionProvider } from "@/lib/simulator/engine";
 import { requireSessionContext } from "@/lib/security/auth-guard";
+import {
+  getServerV2ExecutionResult,
+  runServerV2Workflow,
+} from "@/lib/engine/v2/run-server-workflow";
 
 const StartExecutionSchema = z.object({
   workflowId: z.string().min(1),
@@ -28,6 +32,38 @@ export async function POST(request: Request) {
   if (!auth.ok) return auth.response;
 
   try {
+    const workflow = parsed.data.workflow;
+    const isV2Workflow =
+      Array.isArray(workflow?.nodes) &&
+      workflow.nodes.some((n: { type?: string }) => String(n?.type || "").startsWith("ovra."));
+
+    if (isV2Workflow) {
+      const executionId = `exec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      // Fire asynchronously so client receives executionId and streams real-time SSE events
+      void runServerV2Workflow({
+        executionId,
+        workflow,
+        workspaceId: auth.ctx.workspaceId,
+        userId: auth.ctx.userId,
+        mode: parsed.data.triggerType,
+        triggerPayload: parsed.data.payload,
+      }).catch((err) => {
+        console.error("[OVRA v2 Execution Error]", err);
+      });
+
+      return NextResponse.json({
+        success: true,
+        data: {
+          executionId,
+          workflowId: parsed.data.workflowId,
+          status: "RUNNING",
+          startedAt: new Date().toISOString(),
+          nodeResults: {},
+        },
+        meta: { timestamp: new Date().toISOString(), runtime: "v2" },
+      });
+    }
+
     const result = await defaultExecutionProvider.startExecution({
       workflowId: parsed.data.workflowId,
       workflowVersionId: "v1",
@@ -35,7 +71,7 @@ export async function POST(request: Request) {
       triggerPayload: parsed.data.payload || {},
       workspaceId: auth.ctx.workspaceId,
       organizationId: auth.ctx.orgId,
-      workflow: parsed.data.workflow,
+      workflow,
     } as any);
 
     return NextResponse.json({
@@ -65,6 +101,8 @@ export async function GET(request: Request) {
     );
   }
 
-  const result = await defaultExecutionProvider.getExecutionStatus(executionId);
+  const result =
+    getServerV2ExecutionResult(executionId) ||
+    (await defaultExecutionProvider.getExecutionStatus(executionId));
   return NextResponse.json({ success: true, data: result });
 }
