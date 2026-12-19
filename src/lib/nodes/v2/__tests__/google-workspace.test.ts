@@ -2,6 +2,7 @@ import { describe, expect, it, beforeAll } from "vitest";
 import { registerBuiltinNodesV2 } from "../builtins";
 import { v2NodeRegistry } from "../registry";
 import { compileDeclarativeRequest } from "../declarative-compiler";
+import { makePollCtx } from "./poll-test-helper";
 import {
   GOOGLE_WORKSPACE_SCOPES,
   generatePkcePair,
@@ -125,63 +126,63 @@ describe("Google Workspace Full Suite & OAuth2 PKCE", () => {
   it("polls Google Forms, Google Chat, and Google Tasks triggers with deduplication", async () => {
     const formsTrigger = v2NodeRegistry.get("ovra.googleFormsTrigger")!;
     let savedFormsState: Record<string, unknown> = {};
-    const formsRes = await formsTrigger.poll!({
-      workflowId: "wf_1",
-      nodeId: "n_forms",
-      getStaticData: () => savedFormsState,
-      setStaticData: async (d) => {
-        savedFormsState = d;
-      },
-      getCredentials: async () => ({ accessToken: "tok_test" }),
-      getNodeParameter: <T = unknown>(_name: string, _idx?: number, fallback?: T) =>
-        ("form_abc" as unknown) as T ?? (fallback as T),
-      httpRequest: async () => ({
-        statusCode: 200,
-        headers: {},
-        body: { responses: [{ responseId: "resp_1" }, { responseId: "resp_2" }] },
-      }),
-    });
+    const formsRes = await formsTrigger.poll!(
+      makePollCtx({
+        workflowId: "wf_1",
+        nodeId: "n_forms",
+        getStaticData: () => savedFormsState,
+        setStaticData: async (d) => {
+          savedFormsState = d;
+        },
+        getNodeParameter: <T = unknown>() => "form_abc" as unknown as T,
+        httpRequest: async () => ({
+          statusCode: 200,
+          headers: {},
+          body: { responses: [{ responseId: "resp_1" }, { responseId: "resp_2" }] },
+        }),
+      })
+    );
     expect(formsRes?.[0]?.length).toBe(2);
     expect((savedFormsState.seenIds as string[]).length).toBe(2);
 
     const chatTrigger = v2NodeRegistry.get("ovra.googleChatTrigger")!;
     let savedChatState: Record<string, unknown> = {};
-    const chatRes = await chatTrigger.poll!({
-      workflowId: "wf_1",
-      nodeId: "n_chat",
-      getStaticData: () => savedChatState,
-      setStaticData: async (d) => {
-        savedChatState = d;
-      },
-      getCredentials: async () => ({ accessToken: "tok_test" }),
-      getNodeParameter: <T = unknown>(_name: string, _idx?: number, fallback?: T) =>
-        ("spaces/AAA" as unknown) as T ?? (fallback as T),
-      httpRequest: async () => ({
-        statusCode: 200,
-        headers: {},
-        body: { messages: [{ name: "spaces/AAA/messages/m1" }] },
-      }),
-    });
+    const chatRes = await chatTrigger.poll!(
+      makePollCtx({
+        workflowId: "wf_1",
+        nodeId: "n_chat",
+        getStaticData: () => savedChatState,
+        setStaticData: async (d) => {
+          savedChatState = d;
+        },
+        getNodeParameter: <T = unknown>() => "spaces/AAA" as unknown as T,
+        httpRequest: async () => ({
+          statusCode: 200,
+          headers: {},
+          body: { messages: [{ name: "spaces/AAA/messages/m1" }] },
+        }),
+      })
+    );
     expect(chatRes?.[0]?.[0]?.json?.source).toBe("google_chat");
 
     const tasksTrigger = v2NodeRegistry.get("ovra.googleTasksTrigger")!;
     let savedTasksState: Record<string, unknown> = {};
-    const tasksRes = await tasksTrigger.poll!({
-      workflowId: "wf_1",
-      nodeId: "n_tasks",
-      getStaticData: () => savedTasksState,
-      setStaticData: async (d) => {
-        savedTasksState = d;
-      },
-      getCredentials: async () => ({ accessToken: "tok_test" }),
-      getNodeParameter: <T = unknown>(_name: string, _idx?: number, fallback?: T) =>
-        ("@default" as unknown) as T ?? (fallback as T),
-      httpRequest: async () => ({
-        statusCode: 200,
-        headers: {},
-        body: { items: [{ id: "task_1", title: "Ship OVRA" }] },
-      }),
-    });
+    const tasksRes = await tasksTrigger.poll!(
+      makePollCtx({
+        workflowId: "wf_1",
+        nodeId: "n_tasks",
+        getStaticData: () => savedTasksState,
+        setStaticData: async (d) => {
+          savedTasksState = d;
+        },
+        getNodeParameter: <T = unknown>() => "@default" as unknown as T,
+        httpRequest: async () => ({
+          statusCode: 200,
+          headers: {},
+          body: { items: [{ id: "task_1", title: "Ship OVRA" }] },
+        }),
+      })
+    );
     expect(tasksRes?.[0]?.[0]?.json?.source).toBe("google_tasks");
   });
 });

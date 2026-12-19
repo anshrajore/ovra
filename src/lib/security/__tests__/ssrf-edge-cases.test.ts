@@ -20,13 +20,13 @@ describe("SSRF & Redirect Header Protection Edge Cases", () => {
 
   it("strips Authorization and Cookie headers on cross-origin redirects", () => {
     const sanitized = stripSensitiveCrossOriginHeaders(
-      "https://sheets.googleapis.com/v4/spreadsheets/1",
-      "https://evil.example.com/collect",
       {
         Authorization: "Bearer ya29.secret",
         Cookie: "session=secret",
         "Content-Type": "application/json",
-      }
+      },
+      "https://sheets.googleapis.com/v4/spreadsheets/1",
+      "https://evil.example.com/collect"
     );
     expect(sanitized.Authorization).toBeUndefined();
     expect(sanitized.Cookie).toBeUndefined();

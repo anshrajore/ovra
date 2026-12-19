@@ -2,6 +2,7 @@ import { describe, expect, it, beforeAll } from "vitest";
 import { registerBuiltinNodesV2 } from "../builtins";
 import { v2NodeRegistry } from "../registry";
 import { compileDeclarativeRequest } from "../declarative-compiler";
+import { makePollCtx } from "./poll-test-helper";
 
 describe("Google Docs & Google Calendar Node Operations", () => {
   beforeAll(() => {
@@ -54,21 +55,22 @@ describe("Google Docs & Google Calendar Node Operations", () => {
   it("polls Google Calendar Trigger with event deduplication", async () => {
     const calTrigger = v2NodeRegistry.get("ovra.googleCalendarTrigger")!;
     let state: Record<string, unknown> = {};
-    const events = await calTrigger.poll!({
-      workflowId: "wf_c",
-      nodeId: "n_cal",
-      getStaticData: () => state,
-      setStaticData: async (d) => {
-        state = d;
-      },
-      getCredentials: async () => ({ accessToken: "tok" }),
-      getNodeParameter: <T = unknown>(_n: string, _i?: number, fb?: T) => ("primary" as unknown as T) ?? (fb as T),
-      httpRequest: async () => ({
-        statusCode: 200,
-        headers: {},
-        body: { items: [{ id: "evt_1", summary: "Release Review" }] },
-      }),
-    });
+    const events = await calTrigger.poll!(
+      makePollCtx({
+        workflowId: "wf_c",
+        nodeId: "n_cal",
+        getStaticData: () => state,
+        setStaticData: async (d) => {
+          state = d;
+        },
+        getNodeParameter: <T = unknown>() => "primary" as unknown as T,
+        httpRequest: async () => ({
+          statusCode: 200,
+          headers: {},
+          body: { items: [{ id: "evt_1", summary: "Release Review" }] },
+        }),
+      })
+    );
     expect(events?.[0]?.[0]?.json?.source).toBe("google_calendar");
   });
 });

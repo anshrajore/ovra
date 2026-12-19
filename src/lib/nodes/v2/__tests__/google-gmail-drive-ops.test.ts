@@ -2,6 +2,7 @@ import { describe, expect, it, beforeAll } from "vitest";
 import { registerBuiltinNodesV2 } from "../builtins";
 import { v2NodeRegistry } from "../registry";
 import { compileDeclarativeRequest } from "../declarative-compiler";
+import { makePollCtx } from "./poll-test-helper";
 
 describe("Gmail & Google Drive Node Operations & Polling Triggers", () => {
   beforeAll(() => {
@@ -54,40 +55,42 @@ describe("Gmail & Google Drive Node Operations & Polling Triggers", () => {
   it("polls Gmail Trigger and Drive Trigger with deduplication", async () => {
     const gmailTrigger = v2NodeRegistry.get("ovra.gmailTrigger")!;
     let gmailState: Record<string, unknown> = {};
-    const messages = await gmailTrigger.poll!({
-      workflowId: "wf_g",
-      nodeId: "n_gmail",
-      getStaticData: () => gmailState,
-      setStaticData: async (d) => {
-        gmailState = d;
-      },
-      getCredentials: async () => ({ accessToken: "tok" }),
-      getNodeParameter: <T = unknown>(_n: string, _i?: number, fb?: T) => ("is:unread" as unknown as T) ?? (fb as T),
-      httpRequest: async () => ({
-        statusCode: 200,
-        headers: {},
-        body: { messages: [{ id: "msg_1", threadId: "t_1" }] },
-      }),
-    });
+    const messages = await gmailTrigger.poll!(
+      makePollCtx({
+        workflowId: "wf_g",
+        nodeId: "n_gmail",
+        getStaticData: () => gmailState,
+        setStaticData: async (d) => {
+          gmailState = d;
+        },
+        getNodeParameter: <T = unknown>() => "is:unread" as unknown as T,
+        httpRequest: async () => ({
+          statusCode: 200,
+          headers: {},
+          body: { messages: [{ id: "msg_1", threadId: "t_1" }] },
+        }),
+      })
+    );
     expect(messages?.[0]?.[0]?.json?.source).toBe("gmail");
 
     const driveTrigger = v2NodeRegistry.get("ovra.googleDriveTrigger")!;
     let driveState: Record<string, unknown> = {};
-    const files = await driveTrigger.poll!({
-      workflowId: "wf_d",
-      nodeId: "n_drive",
-      getStaticData: () => driveState,
-      setStaticData: async (d) => {
-        driveState = d;
-      },
-      getCredentials: async () => ({ accessToken: "tok" }),
-      getNodeParameter: <T = unknown>(_n: string, _i?: number, fb?: T) => ("trashed = false" as unknown as T) ?? (fb as T),
-      httpRequest: async () => ({
-        statusCode: 200,
-        headers: {},
-        body: { files: [{ id: "file_1", name: "Deck.pdf" }] },
-      }),
-    });
+    const files = await driveTrigger.poll!(
+      makePollCtx({
+        workflowId: "wf_d",
+        nodeId: "n_drive",
+        getStaticData: () => driveState,
+        setStaticData: async (d) => {
+          driveState = d;
+        },
+        getNodeParameter: <T = unknown>() => "trashed = false" as unknown as T,
+        httpRequest: async () => ({
+          statusCode: 200,
+          headers: {},
+          body: { files: [{ id: "file_1", name: "Deck.pdf" }] },
+        }),
+      })
+    );
     expect(files?.[0]?.[0]?.json?.source).toBe("google_drive");
   });
 });
