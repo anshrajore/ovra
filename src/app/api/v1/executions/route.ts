@@ -45,7 +45,7 @@ export async function POST(request: Request) {
         workflow,
         workspaceId: auth.ctx.workspaceId,
         userId: auth.ctx.userId,
-        mode: parsed.data.triggerType,
+        mode: parsed.data.triggerType === "schedule" ? "trigger" : parsed.data.triggerType,
         triggerPayload: parsed.data.payload,
       }).catch((err) => {
         console.error("[OVRA v2 Execution Error]", err);

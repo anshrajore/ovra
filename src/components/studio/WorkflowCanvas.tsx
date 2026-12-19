@@ -587,7 +587,7 @@ export function WorkflowCanvas({
                 const payload = JSON.parse((ev as MessageEvent).data);
                 if (payload.nodeId) applyNodeState(payload.nodeId, { status: "running" });
               });
-              es.addEventListener("node.succeeded", (ev) => {
+              es.addEventListener("node.completed", (ev) => {
                 const payload = JSON.parse((ev as MessageEvent).data);
                 if (payload.nodeId) {
                   applyNodeState(payload.nodeId, {

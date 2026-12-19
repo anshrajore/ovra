@@ -96,7 +96,7 @@ export async function runServerV2Workflow(params: {
         timeoutMs: 15000,
       });
       return {
-        statusCode: res.status,
+        statusCode: res.statusCode,
         headers: res.headers,
         body: res.data,
       };
@@ -107,7 +107,7 @@ export async function runServerV2Workflow(params: {
         const status =
           evt.type === "node.started"
             ? "running"
-            : evt.type === "node.succeeded"
+            : evt.type === "node.completed"
             ? "success"
             : evt.type === "node.failed"
             ? "failed"
@@ -118,19 +118,23 @@ export async function runServerV2Workflow(params: {
           status,
           durationMs: typeof evt.data?.durationMs === "number" ? evt.data.durationMs : undefined,
           error: typeof evt.data?.error === "string" ? evt.data.error : undefined,
-          output: evt.data?.outputs as Record<string, unknown> | undefined,
+          outputPayload: evt.data?.outputs as Record<string, unknown> | undefined,
         };
       }
       await emit(evt);
     },
   });
 
+  const finishedAt = new Date().toISOString();
+  const mappedStatus: ExecutionResult["status"] =
+    dagResult.status === "SUCCEEDED_WITH_ERRORS" ? "SUCCESS" : dagResult.status;
+
   const finalResult: ExecutionResult = {
     executionId: params.executionId,
     workflowId: params.workflow.id,
-    status: dagResult.status,
+    status: mappedStatus,
     startedAt,
-    completedAt: new Date().toISOString(),
+    finishedAt,
     durationMs: dagResult.durationMs,
     error: dagResult.error,
     nodeResults: Object.fromEntries(
@@ -142,7 +146,7 @@ export async function runServerV2Workflow(params: {
           status: nr.status,
           durationMs: nr.durationMs,
           error: nr.error,
-          output: { items: nr.outputs?.[0] || [] },
+          outputPayload: { items: nr.outputs?.[0] || [] },
         } satisfies NodeExecutionState,
       ])
     ),
@@ -154,8 +158,8 @@ export async function runServerV2Workflow(params: {
     sequenceNumber: 99999,
     executionId: params.executionId,
     workflowId: params.workflow.id,
-    type: dagResult.status === "FAILED" ? "execution.failed" : "execution.completed",
-    timestamp: finalResult.completedAt!,
+    type: mappedStatus === "FAILED" ? "execution.failed" : "execution.completed",
+    timestamp: finishedAt,
     data: { status: finalResult.status, durationMs: finalResult.durationMs, error: finalResult.error },
   });
 
