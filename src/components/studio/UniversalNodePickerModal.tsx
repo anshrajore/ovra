@@ -78,7 +78,7 @@ export function UniversalNodePickerModal({
         configSchema: {},
         execution: { timeoutMs: 15000 },
       };
-      return { node: manifest, score: 100 };
+      return { node: manifest, connector: undefined };
     }).filter(
       (entry) =>
         !search.trim() ||
