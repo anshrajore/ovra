@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -35,10 +35,26 @@ export function StudioSidebar({
   onOpenAIStudio,
 }: StudioSidebarProps) {
   const pathname = usePathname();
-  const [selectedProject, setSelectedProject] = useState("Default Project");
-  const [projects, setProjects] = useState([
-    { id: "default", name: "Default Project" },
-  ]);
+  const [selectedProject, setSelectedProject] = useState<string>("");
+  const [projects, setProjects] = useState<Array<{ id: string; name: string }>>([]);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        const saved = localStorage.getItem("ovra_projects");
+        const parsed = saved ? JSON.parse(saved) : [];
+        if (Array.isArray(parsed)) {
+          const cleaned = parsed.filter((p: { id: string }) => p.id !== "default");
+          setProjects(cleaned);
+          if (cleaned.length > 0) {
+            setSelectedProject((prev) => prev || cleaned[0].name);
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+    });
+  }, []);
   const [isAddProjectOpen, setIsAddProjectOpen] = useState(false);
   const [newProjectName, setNewProjectName] = useState("");
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
@@ -61,8 +77,12 @@ export function StudioSidebar({
       id: `proj_${Date.now()}`,
       name: newProjectName.trim(),
     };
-    setProjects([...projects, newProj]);
+    const nextProjects = [...projects, newProj];
+    setProjects(nextProjects);
     setSelectedProject(newProj.name);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("ovra_projects", JSON.stringify(nextProjects));
+    }
     setNewProjectName("");
     setIsAddProjectOpen(false);
   };
@@ -151,7 +171,12 @@ export function StudioSidebar({
             )}
 
             <div className="flex flex-col gap-0.5">
-              {projects.map((proj) => {
+              {projects.length === 0 ? (
+                <p className="px-3 py-1.5 text-[11px] text-gray-400">
+                  No projects yet. Click + to add.
+                </p>
+              ) : (
+                projects.map((proj) => {
                 const isSelected = selectedProject === proj.name;
                 return (
                   <button
@@ -174,7 +199,8 @@ export function StudioSidebar({
                     <span>{proj.name}</span>
                   </button>
                 );
-              })}
+              })
+              )}
             </div>
           </div>
         </div>
