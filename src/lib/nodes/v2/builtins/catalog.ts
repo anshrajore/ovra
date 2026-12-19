@@ -1,0 +1,95 @@
+import type { INodeTypeDescription } from "../types";
+import { webhookNodeV2 } from "./webhook";
+import { ifNodeV2, switchNodeV2, mergeNodeV2, loopNodeV2, waitNodeV2 } from "./flow";
+import { httpRequestNodeV2 } from "./http-request";
+import { aiAgentNodeV2 } from "./ai-agent";
+import {
+  gmailNodeV2,
+  googleSheetsNodeV2,
+  googleDriveNodeV2,
+  googleDocsNodeV2,
+  googleCalendarNodeV2,
+} from "./google-workspace";
+import {
+  googleContactsNodeV2,
+  googleFormsNodeV2,
+  googleTasksNodeV2,
+  googleMeetNodeV2,
+  googleSlidesNodeV2,
+} from "./google-workspace-extended";
+import {
+  googleChatNodeV2,
+  googleAdminDirectoryNodeV2,
+  googleKeepNodeV2,
+  googleClassroomNodeV2,
+  gmailTriggerNodeV2,
+  googleDriveTriggerNodeV2,
+  googleSheetsTriggerNodeV2,
+  googleCalendarTriggerNodeV2,
+} from "./google-workspace-admin";
+import { whatsAppCloudNodeV2, razorpayNodeV2, upiNodeV2 } from "./india-connectors";
+
+/**
+ * Browser-safe metadata catalog for all 30 built-in v2 nodes.
+ * Excludes server-only execution runners (such as child_process Code sandbox).
+ */
+export const codeNodeDescriptionV2: INodeTypeDescription = {
+  displayName: "Code (Isolated)",
+  name: "ovra.code",
+  icon: "Code2",
+  group: ["transform"],
+  version: 1,
+  description:
+    "Runs JavaScript transformations in an isolated child process with zero network, zero env/secret access, and strict CPU/memory limits.",
+  inputs: ["main"],
+  outputs: ["main"],
+  properties: [
+    {
+      displayName: "JavaScript Code",
+      name: "jsCode",
+      type: "string",
+      required: true,
+      noDataExpression: true,
+      default: "return items.map((item, idx) => ({ ...item, processed: true, idx }));",
+    },
+    {
+      displayName: "Timeout (ms)",
+      name: "timeoutMs",
+      type: "number",
+      default: 2000,
+    },
+  ],
+};
+
+export const BUILTIN_NODE_CATALOG_V2: INodeTypeDescription[] = [
+  webhookNodeV2.description,
+  ifNodeV2.description,
+  switchNodeV2.description,
+  mergeNodeV2.description,
+  loopNodeV2.description,
+  waitNodeV2.description,
+  httpRequestNodeV2.description,
+  codeNodeDescriptionV2,
+  aiAgentNodeV2.description,
+  gmailNodeV2.description,
+  gmailTriggerNodeV2.description,
+  googleSheetsNodeV2.description,
+  googleSheetsTriggerNodeV2.description,
+  googleDriveNodeV2.description,
+  googleDriveTriggerNodeV2.description,
+  googleDocsNodeV2.description,
+  googleCalendarNodeV2.description,
+  googleCalendarTriggerNodeV2.description,
+  googleContactsNodeV2.description,
+  googleFormsNodeV2.description,
+  googleTasksNodeV2.description,
+  googleMeetNodeV2.description,
+  googleSlidesNodeV2.description,
+  googleChatNodeV2.description,
+  googleAdminDirectoryNodeV2.description,
+  googleKeepNodeV2.description,
+  googleClassroomNodeV2.description,
+  whatsAppCloudNodeV2.description,
+  razorpayNodeV2.description,
+  upiNodeV2.description,
+];

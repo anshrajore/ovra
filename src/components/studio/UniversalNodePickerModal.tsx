@@ -21,7 +21,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { nodeRegistry, NodeManifest } from "@/lib/node-platform";
-import { BUILTIN_NODES_V2 } from "@/lib/nodes/v2/builtins";
+import { BUILTIN_NODE_CATALOG_V2 } from "@/lib/nodes/v2/builtins/catalog";
 import { WorkflowNodeData } from "@/lib/types/workflow";
 
 interface UniversalNodePickerModalProps {
@@ -54,25 +54,25 @@ export function UniversalNodePickerModal({
 
   const searchResults = useMemo(() => {
     const legacy = nodeRegistry.searchNodes(search);
-    const v2Mapped = BUILTIN_NODES_V2.map((def) => {
-      const cat = def.description.group.includes("trigger")
+    const v2Mapped = BUILTIN_NODE_CATALOG_V2.map((desc) => {
+      const cat = desc.group.includes("trigger")
         ? "triggers"
-        : def.description.group.includes("flow")
+        : desc.group.includes("flow")
         ? "logic"
-        : def.description.group.includes("ai")
+        : desc.group.includes("ai")
         ? "ai"
-        : def.description.group.includes("india")
+        : desc.group.includes("india")
         ? "communication"
         : "utilities";
       const manifest: NodeManifest = {
-        id: def.description.name,
-        version: String(Array.isArray(def.description.version) ? def.description.version[def.description.version.length - 1] : def.description.version),
-        connector: def.description.name.split(".")[1] || "ovra",
+        id: desc.name,
+        version: String(Array.isArray(desc.version) ? desc.version[desc.version.length - 1] : desc.version),
+        connector: desc.name.split(".")[1] || "ovra",
         operationId: "execute",
-        name: def.description.displayName,
-        description: def.description.description,
+        name: desc.displayName,
+        description: desc.description,
         category: cat as NodeManifest["category"],
-        kind: def.description.group.includes("trigger") ? "trigger" : "action",
+        kind: desc.group.includes("trigger") ? "trigger" : "action",
         inputsSchema: {},
         outputsSchema: {},
         configSchema: {},
