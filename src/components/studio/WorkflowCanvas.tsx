@@ -490,70 +490,139 @@ export function WorkflowCanvas({
     );
 
     const execStartTime = Date.now();
-    const executionId = `exec_${Date.now()}`;
+    let executionId = `exec_${Date.now()}`;
+
+    const applyNodeState = (
+      nodeId: string,
+      state: {
+        status: "idle" | "running" | "success" | "failed" | "skipped";
+        durationMs?: number;
+        inputPayload?: Record<string, unknown>;
+        outputPayload?: Record<string, unknown>;
+      }
+    ) => {
+      setNodes((nds) =>
+        nds.map((n) =>
+          n.id === nodeId
+            ? { ...n, data: { ...n.data, status: state.status, durationMs: state.durationMs } }
+            : n
+        )
+      );
+
+      setEdges((eds) =>
+        eds.map((e) => {
+          const isActive = e.source === nodeId && (state.status === "running" || state.status === "success");
+          const isFailed = e.source === nodeId && state.status === "failed";
+          return {
+            ...e,
+            animated: state.status === "running" && (e.source === nodeId || e.target === nodeId),
+            style: {
+              ...e.style,
+              stroke: isFailed
+                ? "#EF4444"
+                : isActive
+                ? "#2342FF"
+                : e.label === "Yes"
+                ? "#10B981"
+                : e.label === "No"
+                ? "#F43F5E"
+                : "#9CA3AF",
+              strokeWidth: isActive || isFailed ? 2.5 : 2,
+            },
+          };
+        })
+      );
+
+      setWorkflow((wf) => ({
+        ...wf,
+        nodes: wf.nodes.map((n) =>
+          n.id === nodeId
+            ? {
+                ...n,
+                status: state.status,
+                inputs: state.inputPayload ?? n.inputs,
+                outputs: state.outputPayload ?? n.outputs,
+                executionDurationMs: state.durationMs ?? n.executionDurationMs,
+              }
+            : n
+        ),
+      }));
+    };
 
     try {
-      const execResult = await defaultExecutionProvider.executeWorkflowGraph(
-        workflow,
-        executionId,
-        (nodeId, state) => {
-          setNodes((nds) =>
-            nds.map((n) => {
-              if (n.id === nodeId) {
-                return {
-                  ...n,
-                  data: {
-                    ...n.data,
-                    status: state.status,
-                    durationMs: state.durationMs,
-                  },
-                };
-              }
-              return n;
-            })
-          );
+      let execResult: Awaited<ReturnType<typeof defaultExecutionProvider.executeWorkflowGraph>> | null = null;
 
-          // Real-time animated active edge pulses as nodes execute
-          setEdges((eds) =>
-            eds.map((e) => {
-              const isActive = e.source === nodeId && (state.status === "running" || state.status === "success");
-              const isFailed = e.source === nodeId && state.status === "failed";
-              return {
-                ...e,
-                animated: state.status === "running" && (e.source === nodeId || e.target === nodeId),
-                style: {
-                  ...e.style,
-                  stroke: isFailed
-                    ? "#EF4444"
-                    : isActive
-                    ? "#2342FF"
-                    : e.label === "Yes"
-                    ? "#10B981"
-                    : e.label === "No"
-                    ? "#F43F5E"
-                    : "#9CA3AF",
-                  strokeWidth: isActive || isFailed ? 2.5 : 2,
-                },
+      try {
+        const startRes = await fetch("/api/v1/executions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            workflowId: workflow.id,
+            workspaceId: workflow.workspaceId,
+            triggerType: "manual",
+            workflow,
+          }),
+        });
+
+        if (startRes.ok) {
+          const startJson = await startRes.json();
+          const serverExecId = startJson?.data?.executionId as string | undefined;
+          if (serverExecId) {
+            executionId = serverExecId;
+            execResult = await new Promise((resolve) => {
+              const es = new EventSource(
+                `/api/v1/executions/${encodeURIComponent(serverExecId)}/events?stream=true`
+              );
+              const finish = async () => {
+                es.close();
+                try {
+                  const finalRes = await fetch(`/api/v1/executions?id=${encodeURIComponent(serverExecId)}`);
+                  const finalJson = await finalRes.json();
+                  resolve(finalJson?.data || startJson.data);
+                } catch {
+                  resolve(startJson.data);
+                }
               };
-            })
-          );
-
-          setWorkflow((wf) => ({
-            ...wf,
-            nodes: wf.nodes.map((n) =>
-              n.id === nodeId
-                ? {
-                    ...n,
-                    status: state.status,
-                    inputs: state.inputPayload,
-                    outputs: state.outputPayload,
-                    executionDurationMs: state.durationMs,
-                  }
-                : n
-            ),
-          }));
+              es.addEventListener("node.started", (ev) => {
+                const payload = JSON.parse((ev as MessageEvent).data);
+                if (payload.nodeId) applyNodeState(payload.nodeId, { status: "running" });
+              });
+              es.addEventListener("node.succeeded", (ev) => {
+                const payload = JSON.parse((ev as MessageEvent).data);
+                if (payload.nodeId) {
+                  applyNodeState(payload.nodeId, {
+                    status: "success",
+                    durationMs: payload.data?.durationMs,
+                    outputPayload: payload.data?.outputs ? { items: payload.data.outputs } : undefined,
+                  });
+                }
+              });
+              es.addEventListener("node.failed", (ev) => {
+                const payload = JSON.parse((ev as MessageEvent).data);
+                if (payload.nodeId) {
+                  applyNodeState(payload.nodeId, {
+                    status: "failed",
+                    durationMs: payload.data?.durationMs,
+                  });
+                }
+              });
+              es.addEventListener("execution.completed", () => void finish());
+              es.addEventListener("execution.failed", () => void finish());
+              es.onerror = () => void finish();
+            });
+          }
         }
-      );
+      } catch {
+        // Fallback to local runtime if offline or unauthenticated guest preview
+      }
+
+      if (!execResult) {
+        execResult = await defaultExecutionProvider.executeWorkflowGraph(
+          workflow,
+          executionId,
+          (nodeId, state) => applyNodeState(nodeId, state)
+        );
+      }
 
       // Record truthful execution in app store
       const execDuration = Date.now() - execStartTime;
