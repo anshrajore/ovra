@@ -11,7 +11,13 @@ interface GoogleConnection {
   lastTestedAt?: string | null;
 }
 
-export function GoogleWorkspaceCard({ workspaceId }: { workspaceId: string }) {
+export function GoogleWorkspaceCard({
+  workspaceId,
+  returnTo = "/credentials",
+}: {
+  workspaceId: string;
+  returnTo?: string;
+}) {
   const [loading, setLoading] = useState(true);
   const [oauthConfigured, setOauthConfigured] = useState(false);
   const [connections, setConnections] = useState<GoogleConnection[]>([]);
@@ -105,12 +111,12 @@ export function GoogleWorkspaceCard({ workspaceId }: { workspaceId: string }) {
             )}
           </h2>
           <p className="text-xs text-gray-500 mt-1">
-            Powers 18 nodes & triggers: Gmail, Sheets, Drive, Docs, Calendar, Contacts, Forms, Tasks, Meet, Slides, Chat, Admin Directory, Keep, and Classroom.
+            Powers 24 nodes & triggers: Gmail, Sheets, Drive, Docs, Calendar, Contacts, Forms, Tasks, Meet, Slides, Chat, Admin Directory, Keep, Classroom, Vault, Groups Settings, and Apps Script.
           </p>
         </div>
 
         <a
-          href={`/api/v1/oauth/google/authorize?workspaceId=${encodeURIComponent(workspaceId)}&returnTo=/credentials`}
+          href={`/api/v1/oauth/google/authorize?workspaceId=${encodeURIComponent(workspaceId)}&returnTo=${encodeURIComponent(returnTo)}`}
           className="px-4 py-2 rounded-xl bg-[#2342FF] hover:bg-[#1A35DB] text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
         >
           <Plug className="w-3.5 h-3.5" />
