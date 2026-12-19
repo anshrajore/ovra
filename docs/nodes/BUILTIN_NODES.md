@@ -37,6 +37,22 @@ All built-in nodes are Zod-validated at registration in `src/lib/nodes/v2/regist
 | `ovra.googleVault` | Google Vault | app | Declarative REST | `1` | `googleOAuth2Api` |
 | `ovra.googleGroupsSettings` | Google Groups Settings | app | Declarative REST | `1` | `googleOAuth2Api` |
 | `ovra.googleAppsScript` | Google Apps Script | app | Declarative REST | `1` | `googleOAuth2Api` |
+| `ovra.filter` | Filter | flow | Programmatic | `1` | None |
+| `ovra.aggregate` | Aggregate | flow | Programmatic | `1` | None |
+| `ovra.splitOut` | Split Out | flow | Programmatic | `1` | None |
+| `ovra.stopAndError` | Stop and Error | flow | Programmatic | `1` | None |
+| `ovra.scheduleTrigger` | Schedule Trigger | trigger | Programmatic | `1` | None |
+| `ovra.errorTrigger` | Error Trigger | trigger | Programmatic | `1` | None |
+| `ovra.slack` | Slack | app | Declarative REST | `1` | `slackApi` |
+| `ovra.discord` | Discord | app | Declarative REST | `1` | `discordApi` |
+| `ovra.notion` | Notion | app | Declarative REST | `1` | `notionApi` |
+| `ovra.github` | GitHub | app | Declarative REST | `1` | `githubApi` |
+| `ovra.stripe` | Stripe | app | Declarative REST | `1` | `stripeApi` |
+| `ovra.openai` | OpenAI | ai | Declarative REST | `1` | `openAiApi` |
+| `ovra.gemini` | Google Gemini | ai | Declarative REST | `1` | `googleGeminiApi` |
+| `ovra.anthropic` | Anthropic Claude | ai | Declarative REST | `1` | `anthropicApi` |
+| `ovra.telegram` | Telegram | app | Declarative REST | `1` | `telegramApi` |
+| `ovra.resend` | Resend Email | app | Declarative REST | `1` | `resendApi` |
 | `ovra.whatsAppCloud` | WhatsApp Business Cloud | india, app | Declarative REST | `1` | `whatsAppCloudApi` |
 | `ovra.razorpay` | Razorpay | india, app | Declarative REST | `1` | `razorpayApi` |
 | `ovra.upi` | UPI Intent / VPA | india | Programmatic | `1` | None |
