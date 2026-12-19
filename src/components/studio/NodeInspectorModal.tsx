@@ -265,11 +265,19 @@ export function NodeInspectorModal({
             </div>
             <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
               {/* Credential Selector */}
-              <div className="p-3 bg-white border border-gray-200 rounded-xl space-y-1.5">
-                <label className="flex items-center gap-1.5 text-[11px] font-bold text-gray-800">
-                  <KeyRound className="w-3.5 h-3.5 text-[#2342FF]" />
-                  <span>Credential Connection</span>
-                </label>
+              <div className="p-3 bg-white border border-gray-200 rounded-xl space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="flex items-center gap-1.5 text-[11px] font-bold text-gray-800">
+                    <KeyRound className="w-3.5 h-3.5 text-[#2342FF]" />
+                    <span>Credential Connection</span>
+                  </label>
+                  <a
+                    href="/api/v1/oauth/google/authorize?returnTo=/studio"
+                    className="text-[10px] font-semibold text-[#2342FF] hover:underline"
+                  >
+                    + Connect Google Workspace
+                  </a>
+                </div>
                 <select
                   value={config.credentialId || ""}
                   onChange={(e) => handleFieldChange("credentialId", e.target.value)}

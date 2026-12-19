@@ -98,13 +98,22 @@ export default function CredentialsPage() {
                 </p>
               </div>
 
-              <button
-                onClick={() => setIsAddModalOpen(true)}
-                className="px-4 py-2 bg-ovra-orange hover:bg-ovra-orange-dark text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-all"
-              >
-                <Plus className="w-4 h-4" />
-                Add Credential
-              </button>
+              <div className="flex items-center gap-2.5">
+                <Link
+                  href={`/api/v1/oauth/google/authorize?workspaceId=${encodeURIComponent(activeWorkspace.id)}&returnTo=/credentials`}
+                  className="px-4 py-2 bg-[#2342FF] hover:bg-[#1A35DB] text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-all"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  Connect Google Workspace
+                </Link>
+                <button
+                  onClick={() => setIsAddModalOpen(true)}
+                  className="px-4 py-2 bg-ovra-orange hover:bg-ovra-orange-dark text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-all"
+                >
+                  <Plus className="w-4 h-4" />
+                  Add Credential
+                </button>
+              </div>
             </div>
 
             {/* Security Notice Banner */}
