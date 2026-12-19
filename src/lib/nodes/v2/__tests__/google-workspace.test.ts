@@ -6,7 +6,7 @@ import {
   GOOGLE_WORKSPACE_SCOPES,
   generatePkcePair,
   buildGoogleAuthorizeUrl,
-} from "@/app/api/v1/oauth/google/authorize/route";
+} from "@/lib/security/google-oauth";
 
 describe("Google Workspace Full Suite & OAuth2 PKCE", () => {
   beforeAll(() => {
