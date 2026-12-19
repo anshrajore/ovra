@@ -77,16 +77,15 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0E0F12] text-gray-100 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
-      {/* Background Glow Accents */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-amber-500/10 blur-[130px] rounded-full pointer-events-none" />
-      <div className="absolute bottom-10 right-10 w-96 h-96 bg-orange-600/5 blur-[120px] rounded-full pointer-events-none" />
+    <div className="min-h-screen bg-[#FAF5EE] text-gray-950 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
+      {/* Subtle Cobalt Ambient Glow */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[640px] h-[320px] bg-[#2342FF]/8 blur-[120px] rounded-full pointer-events-none" />
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center z-10">
         <Link href="/" className="inline-flex items-center gap-2.5 mb-6 group">
-          <div className="w-10 h-10 rounded-xl bg-[#F59E0B] flex items-center justify-center shadow-lg shadow-amber-500/20 group-hover:scale-105 transition-transform">
+          <div className="w-10 h-10 rounded-xl bg-[#2342FF] flex items-center justify-center shadow-lg shadow-[#2342FF]/20 group-hover:scale-105 transition-transform">
             <svg
-              className="w-6 h-6 text-black"
+              className="w-6 h-6 text-white"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -99,18 +98,18 @@ export default function LoginPage() {
               <path d="M10 12h4" />
             </svg>
           </div>
-          <span className="text-2xl font-black tracking-tight text-white">
-            OVRA<span className="text-amber-400 text-sm ml-0.5">®</span>
+          <span className="text-2xl font-black tracking-tight text-gray-950">
+            OVRA<span className="text-[#2342FF] text-sm ml-0.5">®</span>
           </span>
         </Link>
-        <h2 className="text-2xl font-bold tracking-tight text-white">
+        <h2 className="text-2xl font-bold tracking-tight text-gray-950">
           Sign in to your account
         </h2>
-        <p className="mt-2 text-xs text-gray-400">
+        <p className="mt-2 text-xs text-gray-600">
           Or{" "}
           <Link
             href="/auth/register"
-            className="font-medium text-amber-400 hover:text-amber-300 underline underline-offset-4"
+            className="font-semibold text-[#2342FF] hover:text-[#1A35DB] underline underline-offset-4"
           >
             create a new workspace account
           </Link>
@@ -118,16 +117,16 @@ export default function LoginPage() {
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md z-10 px-4 sm:px-0">
-        <div className="bg-[#15171C]/90 backdrop-blur-xl py-8 px-6 sm:px-10 rounded-2xl border border-white/10 shadow-2xl">
+        <div className="bg-white py-8 px-6 sm:px-10 rounded-2xl border border-gray-200/90 shadow-xl shadow-gray-950/5">
           {errorMsg && (
-            <div className="mb-5 p-3 rounded-xl bg-red-500/10 border border-red-500/30 flex items-start gap-2.5 text-xs text-red-400">
+            <div className="mb-5 p-3 rounded-xl bg-red-50 border border-red-200 flex items-start gap-2.5 text-xs text-red-700">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {successMsg && (
-            <div className="mb-5 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-start gap-2.5 text-xs text-emerald-400">
+            <div className="mb-5 p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2.5 text-xs text-emerald-700">
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{successMsg}</span>
             </div>
@@ -138,10 +137,10 @@ export default function LoginPage() {
             type="button"
             onClick={handleGoogleLogin}
             disabled={oauthLoading || loading}
-            className="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-xl border border-white/10 bg-[#1E2026] hover:bg-[#252830] text-xs font-semibold text-gray-200 shadow-sm transition-all disabled:opacity-50"
+            className="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-semibold text-gray-900 shadow-2xs transition-all disabled:opacity-50"
           >
             {oauthLoading ? (
-              <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
+              <Loader2 className="w-4 h-4 animate-spin text-[#2342FF]" />
             ) : (
               <svg className="w-4 h-4" viewBox="0 0 24 24">
                 <path
@@ -167,10 +166,10 @@ export default function LoginPage() {
 
           <div className="relative my-6">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-white/10" />
+              <div className="w-full border-t border-gray-200" />
             </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-[#15171C] px-3 text-gray-500 font-medium tracking-wider">
+            <div className="relative flex justify-center text-[11px] uppercase">
+              <span className="bg-white px-3 text-gray-400 font-semibold tracking-wider">
                 Or continue with email
               </span>
             </div>
@@ -180,12 +179,12 @@ export default function LoginPage() {
             <div>
               <label
                 htmlFor="email"
-                className="block text-xs font-medium text-gray-300 mb-1.5"
+                className="block text-xs font-semibold text-gray-700 mb-1.5"
               >
                 Work Email address
               </label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-500">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
                   <Mail className="w-4 h-4" />
                 </div>
                 <input
@@ -195,7 +194,7 @@ export default function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@company.com"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#0E0F12] border border-white/10 focus:border-amber-400 focus:ring-1 focus:ring-amber-400 text-xs text-white placeholder-gray-500 outline-none transition-all"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 focus:bg-white focus:border-[#2342FF] focus:ring-2 focus:ring-[#2342FF]/15 text-xs text-gray-950 placeholder-gray-400 outline-none transition-all"
                 />
               </div>
             </div>
@@ -204,19 +203,19 @@ export default function LoginPage() {
               <div className="flex items-center justify-between mb-1.5">
                 <label
                   htmlFor="password"
-                  className="block text-xs font-medium text-gray-300"
+                  className="block text-xs font-semibold text-gray-700"
                 >
                   Password
                 </label>
                 <Link
                   href="/auth/forgot-password"
-                  className="text-[11px] text-amber-400 hover:text-amber-300"
+                  className="text-[11px] font-medium text-[#2342FF] hover:text-[#1A35DB]"
                 >
                   Forgot password?
                 </Link>
               </div>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-500">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
                   <Lock className="w-4 h-4" />
                 </div>
                 <input
@@ -226,7 +225,7 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#0E0F12] border border-white/10 focus:border-amber-400 focus:ring-1 focus:ring-amber-400 text-xs text-white placeholder-gray-500 outline-none transition-all"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 focus:bg-white focus:border-[#2342FF] focus:ring-2 focus:ring-[#2342FF]/15 text-xs text-gray-950 placeholder-gray-400 outline-none transition-all"
                 />
               </div>
             </div>
@@ -234,7 +233,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading || oauthLoading}
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-bold shadow-md shadow-amber-500/20 transition-all disabled:opacity-50"
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#2342FF] hover:bg-[#1A35DB] text-white text-xs font-semibold shadow-md shadow-[#2342FF]/20 transition-all disabled:opacity-50"
             >
               {loading ? (
                 <>
@@ -250,14 +249,13 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {/* Quick Demo Launch */}
-          <div className="mt-6 pt-5 border-t border-white/10 text-center">
+          <div className="mt-6 pt-5 border-t border-gray-100 text-center">
             <Link
               href="/studio"
-              className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-amber-400 transition-colors"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-[#2342FF] transition-colors"
             >
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              <span>Preview Demo Canvas as Guest</span>
+              <Sparkles className="w-3.5 h-3.5 text-[#2342FF]" />
+              <span>Open Studio Canvas</span>
             </Link>
           </div>
         </div>
@@ -265,11 +263,11 @@ export default function LoginPage() {
         {/* Footer Legal links */}
         <p className="mt-8 text-center text-[11px] text-gray-500">
           By signing in, you agree to our{" "}
-          <Link href="/terms" className="underline hover:text-gray-300">
+          <Link href="/terms" className="underline hover:text-gray-800">
             Terms of Service
           </Link>{" "}
           and{" "}
-          <Link href="/privacy" className="underline hover:text-gray-300">
+          <Link href="/privacy" className="underline hover:text-gray-800">
             Privacy Policy
           </Link>
           .
