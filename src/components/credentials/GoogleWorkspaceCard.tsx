@@ -35,8 +35,21 @@ export function GoogleWorkspaceCard({ workspaceId }: { workspaceId: string }) {
   };
 
   useEffect(() => {
-    loadStatus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let active = true;
+    fetch(`/api/v1/oauth/google/status?workspaceId=${encodeURIComponent(workspaceId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        setOauthConfigured(Boolean(data.oauthConfigured));
+        setConnections(Array.isArray(data.connections) ? data.connections : []);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [workspaceId]);
 
   const handleTest = async (id: string) => {
