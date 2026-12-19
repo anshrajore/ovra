@@ -11,6 +11,13 @@ import {
   googleDocsNodeV2,
   googleCalendarNodeV2,
 } from "./google-workspace";
+import {
+  googleContactsNodeV2,
+  googleFormsNodeV2,
+  googleTasksNodeV2,
+  googleMeetNodeV2,
+  googleSlidesNodeV2,
+} from "./google-workspace-extended";
 import { whatsAppCloudNodeV2, razorpayNodeV2, upiNodeV2 } from "./india-connectors";
 
 export const BUILTIN_NODES_V2 = [
@@ -28,6 +35,11 @@ export const BUILTIN_NODES_V2 = [
   googleDriveNodeV2,
   googleDocsNodeV2,
   googleCalendarNodeV2,
+  googleContactsNodeV2,
+  googleFormsNodeV2,
+  googleTasksNodeV2,
+  googleMeetNodeV2,
+  googleSlidesNodeV2,
   whatsAppCloudNodeV2,
   razorpayNodeV2,
   upiNodeV2,
@@ -49,4 +61,5 @@ export * from "./http-request";
 export * from "./code";
 export * from "./ai-agent";
 export * from "./google-workspace";
+export * from "./google-workspace-extended";
 export * from "./india-connectors";
