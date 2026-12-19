@@ -26,12 +26,44 @@ interface IntegrationItem {
   id: string;
   name: string;
   description: string;
-  category: "ai" | "payments" | "messaging" | "database";
+  category: "google" | "ai" | "payments" | "messaging" | "database";
   docsUrl: string;
   connectedType?: string;
 }
 
 const INTEGRATIONS_CATALOG: IntegrationItem[] = [
+  {
+    id: "gmail",
+    name: "Gmail & Gmail Trigger",
+    description: "Send, search, and label emails or poll inbound messages via Google Workspace OAuth2.",
+    category: "google",
+    docsUrl: "/developers",
+    connectedType: "google",
+  },
+  {
+    id: "sheets",
+    name: "Google Sheets & Trigger",
+    description: "Read, append, update, and poll spreadsheet rows with dynamic workbook & sheet discovery.",
+    category: "google",
+    docsUrl: "/developers",
+    connectedType: "google",
+  },
+  {
+    id: "drive",
+    name: "Google Drive & Trigger",
+    description: "Search, create folders, manage file permissions, and poll newly modified Drive files.",
+    category: "google",
+    docsUrl: "/developers",
+    connectedType: "google",
+  },
+  {
+    id: "calendar",
+    name: "Google Calendar & Trigger",
+    description: "List, create, and trigger workflows on upcoming Google Calendar events.",
+    category: "google",
+    docsUrl: "/developers",
+    connectedType: "google",
+  },
   {
     id: "gemini",
     name: "Google Gemini AI",
@@ -173,6 +205,7 @@ export default function IntegrationsPage() {
               <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-xl text-xs font-medium">
                 {[
                   { id: "all", label: "All" },
+                  { id: "google", label: "Google Workspace" },
                   { id: "ai", label: "AI Models" },
                   { id: "payments", label: "Payments" },
                   { id: "messaging", label: "Messaging" },
@@ -263,6 +296,10 @@ export default function IntegrationsPage() {
 }
 
 function getIntegrationIcon(id: string) {
+  if (id === "gmail") return <Mail className="w-5 h-5 text-red-500" />;
+  if (id === "sheets" || id === "drive" || id === "calendar") {
+    return <Layers className="w-5 h-5 text-[#2342FF]" />;
+  }
   if (id === "gemini") return <Sparkles className="w-5 h-5 text-purple-600" />;
   if (id === "openai") return <Sparkles className="w-5 h-5 text-emerald-600" />;
   if (id === "razorpay") return <CreditCard className="w-5 h-5 text-blue-600" />;
