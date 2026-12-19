@@ -21,6 +21,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { nodeRegistry, NodeManifest } from "@/lib/node-platform";
+import { BUILTIN_NODES_V2 } from "@/lib/nodes/v2/builtins";
 import { WorkflowNodeData } from "@/lib/types/workflow";
 
 interface UniversalNodePickerModalProps {
@@ -52,7 +53,46 @@ export function UniversalNodePickerModal({
   ];
 
   const searchResults = useMemo(() => {
-    let results = nodeRegistry.searchNodes(search);
+    const legacy = nodeRegistry.searchNodes(search);
+    const v2Mapped = BUILTIN_NODES_V2.map((def) => {
+      const cat = def.description.group.includes("trigger")
+        ? "triggers"
+        : def.description.group.includes("flow")
+        ? "logic"
+        : def.description.group.includes("ai")
+        ? "ai"
+        : def.description.group.includes("india")
+        ? "communication"
+        : "utilities";
+      const manifest: NodeManifest = {
+        id: def.description.name,
+        version: String(Array.isArray(def.description.version) ? def.description.version[def.description.version.length - 1] : def.description.version),
+        connector: def.description.name.split(".")[1] || "ovra",
+        operationId: "execute",
+        name: def.description.displayName,
+        description: def.description.description,
+        category: cat as NodeManifest["category"],
+        kind: def.description.group.includes("trigger") ? "trigger" : "action",
+        inputsSchema: {},
+        outputsSchema: {},
+        configSchema: {},
+        execution: { timeoutMs: 15000 },
+      };
+      return { node: manifest, score: 100 };
+    }).filter(
+      (entry) =>
+        !search.trim() ||
+        entry.node.name.toLowerCase().includes(search.toLowerCase()) ||
+        entry.node.description.toLowerCase().includes(search.toLowerCase()) ||
+        entry.node.id.toLowerCase().includes(search.toLowerCase())
+    );
+
+    const seen = new Set<string>();
+    let results = [...v2Mapped, ...legacy].filter((r) => {
+      if (seen.has(r.node.id)) return false;
+      seen.add(r.node.id);
+      return true;
+    });
 
     if (activeCategory !== "all") {
       results = results.filter((r) => r.node.category === activeCategory);
