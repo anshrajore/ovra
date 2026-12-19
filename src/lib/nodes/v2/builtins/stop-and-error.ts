@@ -10,7 +10,7 @@ export const stopAndErrorNodeV2: NodeDefinition = {
     subtitle: "={{$parameter.errorMessage}}",
     description: "Explicitly stops execution and raises a structured workflow error.",
     inputs: ["main"],
-    outputs: [],
+    outputs: ["error"],
     properties: [
       {
         displayName: "Error Message",
