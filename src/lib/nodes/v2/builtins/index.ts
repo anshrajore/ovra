@@ -34,6 +34,22 @@ import { googleAppsScriptNodeV2 } from "./google-apps-script";
 import { googleFormsTriggerNodeV2 } from "./google-forms-trigger";
 import { googleChatTriggerNodeV2 } from "./google-chat-trigger";
 import { googleTasksTriggerNodeV2 } from "./google-tasks-trigger";
+import { filterNodeV2 } from "./filter";
+import { aggregateNodeV2 } from "./aggregate";
+import { splitOutNodeV2 } from "./split-out";
+import { stopAndErrorNodeV2 } from "./stop-and-error";
+import { scheduleTriggerNodeV2 } from "./schedule-trigger";
+import { errorTriggerNodeV2 } from "./error-trigger";
+import { slackNodeV2 } from "./slack";
+import { discordNodeV2 } from "./discord";
+import { notionNodeV2 } from "./notion";
+import { githubNodeV2 } from "./github";
+import { stripeNodeV2 } from "./stripe";
+import { openAiNodeV2 } from "./openai";
+import { geminiNodeV2 } from "./gemini";
+import { anthropicNodeV2 } from "./anthropic";
+import { telegramNodeV2 } from "./telegram";
+import { resendNodeV2 } from "./resend";
 import { whatsAppCloudNodeV2, razorpayNodeV2, upiNodeV2 } from "./india-connectors";
 
 export const BUILTIN_NODES_V2 = [
@@ -70,6 +86,22 @@ export const BUILTIN_NODES_V2 = [
   googleFormsTriggerNodeV2,
   googleChatTriggerNodeV2,
   googleTasksTriggerNodeV2,
+  filterNodeV2,
+  aggregateNodeV2,
+  splitOutNodeV2,
+  stopAndErrorNodeV2,
+  scheduleTriggerNodeV2,
+  errorTriggerNodeV2,
+  slackNodeV2,
+  discordNodeV2,
+  notionNodeV2,
+  githubNodeV2,
+  stripeNodeV2,
+  openAiNodeV2,
+  geminiNodeV2,
+  anthropicNodeV2,
+  telegramNodeV2,
+  resendNodeV2,
   whatsAppCloudNodeV2,
   razorpayNodeV2,
   upiNodeV2,
@@ -99,4 +131,20 @@ export * from "./google-apps-script";
 export * from "./google-forms-trigger";
 export * from "./google-chat-trigger";
 export * from "./google-tasks-trigger";
+export * from "./filter";
+export * from "./aggregate";
+export * from "./split-out";
+export * from "./stop-and-error";
+export * from "./schedule-trigger";
+export * from "./error-trigger";
+export * from "./slack";
+export * from "./discord";
+export * from "./notion";
+export * from "./github";
+export * from "./stripe";
+export * from "./openai";
+export * from "./gemini";
+export * from "./anthropic";
+export * from "./telegram";
+export * from "./resend";
 export * from "./india-connectors";
