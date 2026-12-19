@@ -141,6 +141,8 @@ export async function executeDeclarativeNode(
           } else if (cred.apiKey && cred.apiSecret) {
             const basic = Buffer.from(`${cred.apiKey}:${cred.apiSecret}`).toString("base64");
             compiled.headers["Authorization"] = `Basic ${basic}`;
+          } else if (cred.apiKey && credReq.name === "anthropicApi") {
+            compiled.headers["x-api-key"] = cred.apiKey;
           } else if (cred.apiKey) {
             compiled.headers["Authorization"] = `Bearer ${cred.apiKey}`;
           }
