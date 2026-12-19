@@ -128,6 +128,26 @@ export const googleSheetsNodeV2: NodeDefinition = {
               },
             },
           },
+          {
+            name: "Clear Rows",
+            value: "clear",
+            routing: {
+              request: {
+                method: "POST",
+                url: "/spreadsheets/{{spreadsheetId}}/values/{{range}}:clear",
+              },
+            },
+          },
+          {
+            name: "Get Spreadsheet Metadata",
+            value: "getMetadata",
+            routing: {
+              request: {
+                method: "GET",
+                url: "/spreadsheets/{{spreadsheetId}}",
+              },
+            },
+          },
         ],
       },
       { displayName: "Spreadsheet ID", name: "spreadsheetId", type: "string", required: true, default: "" },
