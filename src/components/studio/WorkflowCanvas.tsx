@@ -759,38 +759,9 @@ export function WorkflowCanvas({
     pushHistory([], [], []);
   };
 
-  // Create Starter Node for Blank Canvas
+  // Open Node Picker on Blank Canvas without injecting a pre-added starter node
   const handleCreateBlankWorkflow = () => {
-    const starterNode: WorkflowNodeData = {
-      id: `node_manual_${Date.now()}`,
-      type: "core.manual_trigger",
-      label: "Manual Trigger",
-      subtitle: "Click 'Test Run' to execute",
-      status: "idle",
-      config: {},
-    };
-    const newNode: Node = {
-      id: starterNode.id,
-      type: starterNode.type,
-      position: { x: 380, y: 240 },
-      data: {
-        label: starterNode.label,
-        subtitle: starterNode.subtitle,
-        status: "idle",
-      },
-    };
-    setNodes([newNode]);
-    setWorkflow((wf) => {
-      const updated = {
-        ...wf,
-        nodes: [starterNode],
-        edges: [],
-      };
-      appStore.saveWorkflow(updated);
-      return updated;
-    });
-    setSelectedNodeId(starterNode.id);
-    pushHistory([newNode], [], [starterNode]);
+    setIsNodeLibraryOpen(true);
   };
 
   // Delete Workflow
