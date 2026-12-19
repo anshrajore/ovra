@@ -26,6 +26,7 @@ import { StudioHeader } from "@/components/studio/Header";
 import { StudioSidebar } from "@/components/studio/Sidebar";
 import { useAppStore } from "@/lib/store/use-app-store";
 import { CredentialItem } from "@/lib/store/app-store";
+import { GoogleWorkspaceCard } from "@/components/credentials/GoogleWorkspaceCard";
 
 export default function CredentialsPage() {
   const store = useAppStore();
@@ -128,6 +129,9 @@ export default function CredentialsPage() {
                 </span>
               </div>
             </div>
+
+            {/* Google Workspace Direct OAuth2 Card */}
+            <GoogleWorkspaceCard workspaceId={activeWorkspace.id} />
 
             {/* Credentials Grid */}
             {credentials.length === 0 ? (
