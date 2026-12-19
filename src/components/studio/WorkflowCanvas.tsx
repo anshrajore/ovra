@@ -513,6 +513,31 @@ export function WorkflowCanvas({
             })
           );
 
+          // Real-time animated active edge pulses as nodes execute
+          setEdges((eds) =>
+            eds.map((e) => {
+              const isActive = e.source === nodeId && (state.status === "running" || state.status === "success");
+              const isFailed = e.source === nodeId && state.status === "failed";
+              return {
+                ...e,
+                animated: state.status === "running" && (e.source === nodeId || e.target === nodeId),
+                style: {
+                  ...e.style,
+                  stroke: isFailed
+                    ? "#EF4444"
+                    : isActive
+                    ? "#2342FF"
+                    : e.label === "Yes"
+                    ? "#10B981"
+                    : e.label === "No"
+                    ? "#F43F5E"
+                    : "#9CA3AF",
+                  strokeWidth: isActive || isFailed ? 2.5 : 2,
+                },
+              };
+            })
+          );
+
           setWorkflow((wf) => ({
             ...wf,
             nodes: wf.nodes.map((n) =>
