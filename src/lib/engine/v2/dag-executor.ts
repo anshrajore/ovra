@@ -114,6 +114,28 @@ export async function executeDAGWorkflow(
   const visited = new Set<string>();
   let hasFatalError = false;
   let hasHandledError = false;
+  let seq = 0;
+
+  const emit = async (
+    type: ExecutionEventPayload["type"],
+    nodeId?: string,
+    data?: Record<string, unknown>
+  ) => {
+    if (!options.onEvent) return;
+    seq += 1;
+    await options.onEvent({
+      eventId: `${options.executionId}_evt_${seq}`,
+      sequenceNumber: seq,
+      executionId: options.executionId,
+      workflowId: workflow.id,
+      type,
+      nodeId,
+      timestamp: new Date().toISOString(),
+      data,
+    });
+  };
+
+  await emit("execution.started", undefined, { mode: options.mode });
 
   try {
     while (queue.length > 0) {
@@ -135,6 +157,7 @@ export async function executeDAGWorkflow(
       visited.add(nodeId);
 
       const nodeStart = Date.now();
+      await emit("node.started", nodeId, { nodeType: node.type });
       const pinned = resolvePinnedDataForNode(options.mode, nodeId, options.pinData);
 
       if (pinned) {
@@ -146,6 +169,7 @@ export async function executeDAGWorkflow(
           durationMs: 0,
           outputs: [pinned],
         };
+        await emit("node.completed", nodeId, { pinned: true, itemCount: pinned.length });
       } else {
         // Gather inputs by port from upstream edges
         const inEdges = incomingEdges.get(nodeId) || [];
@@ -232,6 +256,7 @@ export async function executeDAGWorkflow(
             outputs: [[{ json: { error: lastErr.message } }]],
             error: lastErr.message,
           };
+          await emit("node.failed", nodeId, { error: lastErr.message, attempts });
 
           if (onError === "stopWorkflow") {
             hasFatalError = true;
@@ -249,6 +274,12 @@ export async function executeDAGWorkflow(
             durationMs: Date.now() - nodeStart,
             outputs,
           };
+          const itemCount = outputs.reduce((acc, port) => acc + port.length, 0);
+          await emit("node.completed", nodeId, {
+            attempts,
+            durationMs: Date.now() - nodeStart,
+            itemCount,
+          });
         }
       }
 
@@ -266,11 +297,18 @@ export async function executeDAGWorkflow(
     clearTimeout(timeoutTimer);
   }
 
+  const finalStatus = hasFatalError ? "FAILED" : hasHandledError ? "SUCCEEDED_WITH_ERRORS" : "SUCCESS";
+  const totalDurationMs = Date.now() - startedAt;
+  await emit(hasFatalError ? "execution.failed" : "execution.completed", undefined, {
+    status: finalStatus,
+    durationMs: totalDurationMs,
+  });
+
   return {
     executionId: options.executionId,
     workflowId: workflow.id,
-    status: hasFatalError ? "FAILED" : hasHandledError ? "SUCCEEDED_WITH_ERRORS" : "SUCCESS",
+    status: finalStatus,
     nodeResults,
-    durationMs: Date.now() - startedAt,
+    durationMs: totalDurationMs,
   };
 }
