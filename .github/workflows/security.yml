@@ -30,3 +30,21 @@ jobs:
         run: pnpm vitest run src/lib/runtime/__tests__/ssrf-guard.test.ts src/lib/security/__tests__/tenant-isolation.test.ts src/lib/node-platform/expression-engine/__tests__/expression-engine.test.ts src/lib/engine/v2/__tests__/engine-v2.test.ts
       - name: Dependency vulnerability audit
         run: pnpm audit --audit-level=high
+
+  secret-leak-guardian:
+    name: Secret-Leak & Error Guardian Agent
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+      - name: Scan repository for exposed API keys & client env leaks
+        run: pnpm security:secrets
+      - name: Run Guardian unit tests, typecheck & lint
+        run: pnpm vitest run src/lib/security/__tests__/secret-leak-guardian.test.ts && pnpm typecheck && pnpm lint
