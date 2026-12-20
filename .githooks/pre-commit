@@ -1,0 +1,4 @@
+#!/usr/bin/env sh
+echo "[OVRA Guardian Agent] Scanning staged changes for API key leaks & security policy..."
+node scripts/security-check.mjs || exit 1
+node scripts/secret-leak-agent.mjs || exit 1
