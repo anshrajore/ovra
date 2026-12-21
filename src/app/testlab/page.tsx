@@ -1,370 +1,455 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useAppStore } from "@/lib/store/use-app-store";
 import {
   FlaskConical,
   Play,
   RotateCcw,
-  Bug,
-  AlertTriangle,
-  Clock,
-  ShieldAlert,
-  HardDrive,
   CheckCircle2,
   XCircle,
-  ArrowRight,
   ArrowLeft,
-  Pause,
-  Layers,
+  ShieldCheck,
+  AlertTriangle,
+  History,
+  Terminal,
 } from "lucide-react";
+import { useAppStore } from "@/lib/store/use-app-store";
+import { BUILTIN_NODE_CATALOG_V2 } from "@/lib/nodes/v2/builtins/catalog";
 
-interface StepTelemetry {
-  nodeId: string;
-  name: string;
-  durationMs: number;
-  status: "idle" | "running" | "passed" | "failed";
+interface TestLabRunResponse {
+  success: boolean;
   error?: string;
-  payloadOffloaded?: boolean;
+  validation?: {
+    valid: boolean;
+    errors: Array<{ code: string; message: string; nodeId?: string }>;
+    warnings: Array<{ code: string; message: string }>;
+  };
+  credentialChecks?: Array<{
+    nodeId: string;
+    nodeLabel: string;
+    connectorId: string | null;
+    status: "valid" | "missing" | "not_required";
+  }>;
+  result?: {
+    executionId: string;
+    status: string;
+    durationMs: number;
+    error?: string;
+    nodeResults: Record<
+      string,
+      {
+        nodeId: string;
+        status: "success" | "failed" | "skipped";
+        attempts: number;
+        durationMs: number;
+        outputs: unknown[][];
+        error?: string;
+      }
+    >;
+  };
+  logs?: string[];
 }
 
 export default function TestLabPage() {
   const store = useAppStore();
+  const activeWorkspace = store.getActiveWorkspace();
   const workflows = store.getWorkflows();
+
+  const [testMode, setTestMode] = useState<"full_workflow" | "single_node">("single_node");
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string>("");
-  const [selectedFailure, setSelectedFailure] = useState<string>("none");
-  const [breakpointNode, setBreakpointNode] = useState<string | null>(null);
+  const [selectedNodeType, setSelectedNodeType] = useState<string>(
+    BUILTIN_NODE_CATALOG_V2[0]?.name || "ovra.editFields"
+  );
+  const [nodeConfigText, setNodeConfigText] = useState<string>('{\n  "mode": "merge",\n  "assignments": { "verified": true }\n}');
+  const [mockInputText, setMockInputText] = useState<string>('{\n  "leadName": "Aarav Sharma",\n  "email": "aarav@ovra.in",\n  "amount": 1500\n}');
+  const [useLiveCredentials, setUseLiveCredentials] = useState<boolean>(false);
+
   const [isRunning, setIsRunning] = useState(false);
-  const [currentStepIndex, setCurrentStepIndex] = useState(-1);
+  const [response, setResponse] = useState<TestLabRunResponse | null>(null);
+  const [clientError, setClientError] = useState<string | null>(null);
+  const [history, setHistory] = useState<Array<{ id: string; label: string; status: string; durationMs: number; ranAt: string }>>([]);
 
   const activeWorkflow = useMemo(
     () => workflows.find((w) => w.id === selectedWorkflowId) || workflows[0] || null,
     [workflows, selectedWorkflowId]
   );
 
-  const initialSteps: StepTelemetry[] = useMemo(() => {
-    if (activeWorkflow && activeWorkflow.nodes.length > 0) {
-      return activeWorkflow.nodes.map((n, i) => ({
-        nodeId: n.id,
-        name: `${n.type} (${n.label})`,
-        durationMs: 35 + i * 25,
-        status: "idle" as const,
-      }));
+  const handleRunTest = async () => {
+    setClientError(null);
+    let mockInput: Record<string, unknown> = {};
+    let nodeConfig: Record<string, unknown> = {};
+    try {
+      mockInput = JSON.parse(mockInputText || "{}");
+    } catch {
+      setClientError("Mock Input JSON is invalid.");
+      return;
     }
-    return [];
-  }, [activeWorkflow]);
+    try {
+      nodeConfig = JSON.parse(nodeConfigText || "{}");
+    } catch {
+      setClientError("Node Config JSON is invalid.");
+      return;
+    }
 
-  const [steps, setSteps] = useState<StepTelemetry[]>([]);
-  const [logs, setLogs] = useState<string[]>([]);
+    if (testMode === "full_workflow" && (!activeWorkflow || activeWorkflow.nodes.length === 0)) {
+      setClientError("Select a workflow with at least one node, or switch to Single Node Test.");
+      return;
+    }
 
-  const displayedSteps = steps.length > 0 ? steps : initialSteps;
-
-  const handleStartSimulation = () => {
-    if (initialSteps.length === 0) return;
     setIsRunning(true);
-    setCurrentStepIndex(0);
-    setLogs([`[TestLab] Running chaos test on "${activeWorkflow?.name || "Workflow"}"...`]);
-    setSteps(initialSteps.map((s) => ({ ...s, status: "idle" })));
-
-    let idx = 0;
-    const runNext = () => {
-      if (idx >= initialSteps.length) {
-        setIsRunning(false);
-        setLogs((prev) => [...prev, "[TestLab] Simulation completed successfully with all assertions passed."]);
-        return;
+    try {
+      const res = await fetch("/api/v1/testlab/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: testMode,
+          workspaceId: activeWorkspace.id,
+          useLiveCredentials,
+          mockInput,
+          nodeType: selectedNodeType,
+          nodeConfig,
+          workflow: testMode === "full_workflow" ? activeWorkflow : undefined,
+        }),
+      });
+      const data = (await res.json()) as TestLabRunResponse;
+      setResponse(data);
+      if (!res.ok && data.error) {
+        setClientError(data.error);
       }
-
-      const current = initialSteps[idx];
-      setCurrentStepIndex(idx);
-
-      setSteps((prev) =>
-        prev.map((s, i) => (i === idx ? { ...s, status: "running" } : s))
-      );
-      setLogs((prev) => [...prev, `[TestLab] Executing ${current.name}...`]);
-
-      setTimeout(() => {
-        // Check for injected failure
-        if (selectedFailure === "rate_limit" && idx === 1) {
-          setSteps((prev) =>
-            prev.map((s, i) =>
-              i === idx
-                ? { ...s, status: "failed", error: "HTTP 429 Too Many Requests (Rate limit exceeded; Retry-After: 30s)" }
-                : s
-            )
-          );
-          setLogs((prev) => [
-            ...prev,
-            `[FAILURE INJECTION] Rate Limit 429 triggered on ${current.name}. Exponential backoff retry scheduled.`,
-          ]);
-          setIsRunning(false);
-          return;
-        }
-
-        if (selectedFailure === "timeout" && idx === 1) {
-          setSteps((prev) =>
-            prev.map((s, i) =>
-              i === idx
-                ? { ...s, status: "failed", error: "Gateway Timeout (Execution exceeded 30,000ms deadline)" }
-                : s
-            )
-          );
-          setLogs((prev) => [
-            ...prev,
-            `[FAILURE INJECTION] Timeout 504 triggered on ${current.name}. Task moved to Dead Letter Queue (DLQ).`,
-          ]);
-          setIsRunning(false);
-          return;
-        }
-
-        if (selectedFailure === "payload_overflow" && idx === 1) {
-          setSteps((prev) =>
-            prev.map((s, i) =>
-              i === idx
-                ? { ...s, status: "passed", payloadOffloaded: true }
-                : s
-            )
-          );
-          setLogs((prev) => [
-            ...prev,
-            `[STORAGE OFFLOAD] Output size 184 KiB exceeded 64 KiB threshold. Uploaded to private bucket ovra-execution-payloads.`,
-          ]);
-        } else {
-          setSteps((prev) =>
-            prev.map((s, i) => (i === idx ? { ...s, status: "passed" } : s))
-          );
-        }
-
-        idx++;
-        runNext();
-      }, 700);
-    };
-
-    runNext();
+      if (data.result) {
+        setHistory((prev) => [
+          {
+            id: data.result!.executionId,
+            label:
+              testMode === "single_node"
+                ? selectedNodeType
+                : activeWorkflow?.name || "Workflow",
+            status: data.result!.status,
+            durationMs: data.result!.durationMs,
+            ranAt: new Date().toLocaleTimeString(),
+          },
+          ...prev.slice(0, 9),
+        ]);
+      }
+    } catch (err: any) {
+      setClientError(err?.message || "Failed to execute TestLab run.");
+    } finally {
+      setIsRunning(false);
+    }
   };
 
   const handleReset = () => {
-    setIsRunning(false);
-    setCurrentStepIndex(-1);
-    setSteps(initialSteps.map((s) => ({ ...s, status: "idle" })));
-    setLogs([]);
+    setResponse(null);
+    setClientError(null);
   };
+
+  const nodeResultsList = response?.result
+    ? Object.values(response.result.nodeResults)
+    : [];
 
   return (
     <div className="min-h-screen bg-[#FAF5EE] text-gray-950 p-6 sm:p-10">
       <div className="max-w-6xl mx-auto space-y-6">
-        {/* Navigation Breadcrumb / Back Button */}
         <div className="flex items-center gap-2">
           <Link
             href="/studio"
             className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white hover:bg-gray-100 text-xs font-semibold text-gray-700 hover:text-gray-950 transition-all border border-gray-200 shadow-2xs"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Studio Canvas</span>
+            <span>Back to Canvas</span>
           </Link>
           <span className="text-gray-400 text-xs">/</span>
           <span className="text-xs font-mono text-gray-500">TestLab</span>
         </div>
 
-        {/* Top Header */}
+        {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-gray-200">
           <div>
-            <div className="flex items-center gap-2 text-xs text-[#2342FF] font-bold uppercase tracking-wider mb-2">
+            <div className="flex items-center gap-2 text-xs text-[#2342FF] font-bold uppercase tracking-wider mb-1">
               <FlaskConical className="w-4 h-4 text-[#2342FF]" />
-              <span>Pre-Publish Chaos & Fault-Injection Sandbox</span>
+              <span>Isolated DAG & Node Verification Environment</span>
             </div>
             <h1 className="text-3xl font-black text-gray-950 tracking-tight">
               OVRA TestLab
             </h1>
             <p className="text-sm text-gray-600 mt-1">
-              Test how your workflows behave under API timeouts, 429 rate limits, and 64 KiB payload offloading before publishing to production.
+              Execute individual nodes or complete workflows against the real v2 DAG runtime using mock payloads or workspace credentials—isolated from production runs.
             </p>
           </div>
 
           <div className="flex items-center gap-3">
-            {workflows.length > 0 && (
-              <select
-                value={activeWorkflow?.id || ""}
-                onChange={(e) => {
-                  setSelectedWorkflowId(e.target.value);
-                  setSteps([]);
-                }}
-                className="px-3 py-2 rounded-xl bg-white border border-gray-200 text-xs font-semibold text-gray-800 outline-none focus:border-[#2342FF]"
-              >
-                {workflows.map((wf) => (
-                  <option key={wf.id} value={wf.id}>
-                    {wf.name} ({wf.nodes.length} nodes)
-                  </option>
-                ))}
-              </select>
-            )}
             <button
-              onClick={handleStartSimulation}
-              disabled={isRunning || initialSteps.length === 0}
+              type="button"
+              onClick={handleRunTest}
+              disabled={isRunning}
               className="px-5 py-2.5 rounded-xl bg-[#2342FF] hover:bg-[#1A35DB] text-white font-bold text-xs shadow-lg shadow-[#2342FF]/20 flex items-center gap-2 transition-all disabled:opacity-50"
             >
               <Play className="w-3.5 h-3.5 fill-white" />
-              <span>{isRunning ? "Running Chaos Test..." : "Run Fault Simulation"}</span>
+              <span>{isRunning ? "Running Isolated Test..." : "Run Isolated Test"}</span>
             </button>
             <button
+              type="button"
               onClick={handleReset}
-              className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold text-xs border border-white/10 flex items-center gap-1.5 transition-all"
+              className="px-3.5 py-2 rounded-xl bg-white hover:bg-gray-100 text-gray-700 font-semibold text-xs border border-gray-200 flex items-center gap-1.5 transition-all"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset</span>
+              <span>Clear</span>
             </button>
           </div>
         </div>
 
-        {/* Failure Injection Bar */}
-        <div className="p-6 rounded-2xl bg-white/5 border border-white/10 space-y-4">
-          <div className="flex items-center gap-2 text-xs font-bold text-white uppercase tracking-wider">
-            <Bug className="w-4 h-4 text-[#2342FF]" />
-            <span>Chaos & Failure Injection Scenario</span>
+        {clientError && (
+          <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{clientError}</span>
           </div>
+        )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            {[
-              { id: "none", name: "Nominal Flow (No Errors)", desc: "All 5 nodes execute normally" },
-              { id: "rate_limit", name: "Inject 429 Rate Limit", desc: "Triggers exponential backoff" },
-              { id: "timeout", name: "Inject 30s Timeout", desc: "Forces deadline abort to DLQ" },
-              { id: "payload_overflow", name: "Inject >64 KiB Payload", desc: "Verifies Supabase Storage offload" },
-            ].map((f) => {
-              const isSelected = selectedFailure === f.id;
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setSelectedFailure(f.id)}
-                  className={`p-3.5 rounded-xl border text-left transition-all ${
-                    isSelected
-                      ? "bg-[#2342FF]/20 border-[#2342FF] text-white shadow-sm"
-                      : "bg-black/30 border-white/5 text-gray-400 hover:border-white/10"
-                  }`}
-                >
-                  <div className="font-bold text-xs text-white mb-0.5">{f.name}</div>
-                  <div className="text-[10px] text-gray-400">{f.desc}</div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Step Telemetry Waterfall & Logs */}
+        {/* Controls Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Waterfall Steps (7 cols) */}
-          <div className="lg:col-span-7 space-y-3">
-            <div className="text-xs font-bold text-gray-400 uppercase tracking-wider px-1">
-              DAG Execution Waterfall
+          <div className="lg:col-span-5 space-y-4 bg-white p-5 rounded-2xl border border-gray-200 shadow-2xs">
+            <div className="flex items-center gap-2 p-1 bg-gray-100 rounded-xl">
+              <button
+                type="button"
+                onClick={() => setTestMode("single_node")}
+                className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  testMode === "single_node"
+                    ? "bg-white text-gray-950 shadow-2xs"
+                    : "text-gray-500 hover:text-gray-900"
+                }`}
+              >
+                Single Node Test
+              </button>
+              <button
+                type="button"
+                onClick={() => setTestMode("full_workflow")}
+                className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  testMode === "full_workflow"
+                    ? "bg-white text-gray-950 shadow-2xs"
+                    : "text-gray-500 hover:text-gray-900"
+                }`}
+              >
+                Full Workflow Test
+              </button>
             </div>
 
-            <div className="space-y-2">
-              {displayedSteps.length === 0 ? (
-                <div className="p-6 rounded-xl bg-white border border-gray-200 text-center space-y-2">
-                  <p className="text-xs font-semibold text-gray-800">No workflow nodes to stress-test yet</p>
-                  <p className="text-[11px] text-gray-500">
-                    Create a workflow with nodes in Studio first, then return here to test timeout, rate-limit, and payload-offloading resilience.
-                  </p>
-                  <Link
-                    href="/studio"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2342FF] text-white text-xs font-semibold"
+            {testMode === "single_node" ? (
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Select v2 Node ({BUILTIN_NODE_CATALOG_V2.length} registered)
+                  </label>
+                  <select
+                    value={selectedNodeType}
+                    onChange={(e) => setSelectedNodeType(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-900 outline-none focus:border-[#2342FF]"
                   >
-                    Open Studio
-                  </Link>
+                    {BUILTIN_NODE_CATALOG_V2.map((n) => (
+                      <option key={n.name} value={n.name}>
+                        {n.displayName} ({n.name})
+                      </option>
+                    ))}
+                  </select>
                 </div>
-              ) : (
-                displayedSteps.map((s) => (
-                <div
-                  key={s.nodeId}
-                  className={`p-4 rounded-xl border transition-all bg-white ${
-                    s.status === "running"
-                      ? "border-[#2342FF] ring-2 ring-[#2342FF]/15"
-                      : s.status === "passed"
-                      ? "border-emerald-300 bg-emerald-50/40"
-                      : s.status === "failed"
-                      ? "border-red-300 bg-red-50/40"
-                      : "border-gray-200"
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      {s.status === "running" ? (
-                        <div className="w-4 h-4 rounded-full border-2 border-[#2342FF] border-t-transparent animate-spin" />
-                      ) : s.status === "passed" ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                      ) : s.status === "failed" ? (
-                        <XCircle className="w-4 h-4 text-red-600" />
-                      ) : (
-                        <div className="w-4 h-4 rounded-full bg-gray-200" />
-                      )}
-                      <span className="font-bold text-xs text-gray-950">{s.name}</span>
-                    </div>
 
-                    <div className="flex items-center gap-2">
-                      {s.payloadOffloaded && (
-                        <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-mono flex items-center gap-1">
-                          <HardDrive className="w-3 h-3" />
-                          <span>Storage Ref</span>
-                        </span>
-                      )}
-                      <span className="font-mono text-[11px] text-gray-500">{s.durationMs}ms</span>
-                    </div>
-                  </div>
-
-                  {s.error && (
-                    <div className="mt-2 p-2 rounded-lg bg-red-50 border border-red-200 text-red-700 text-[11px] font-mono">
-                      {s.error}
-                    </div>
-                  )}
-
-                  {/* Latency Waterfall Bar */}
-                  <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden mt-2">
-                    <div
-                      className={`h-full transition-all duration-500 ${
-                        s.status === "passed"
-                          ? "bg-emerald-500"
-                          : s.status === "failed"
-                          ? "bg-red-500"
-                          : s.status === "running"
-                          ? "bg-[#2342FF]"
-                          : "bg-transparent"
-                      }`}
-                      style={{ width: s.status !== "idle" ? "100%" : "0%" }}
-                    />
-                  </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Node Config (JSON)
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={nodeConfigText}
+                    onChange={(e) => setNodeConfigText(e.target.value)}
+                    className="w-full p-2.5 rounded-xl bg-gray-50 border border-gray-200 font-mono text-[11px] text-gray-900 outline-none focus:border-[#2342FF]"
+                  />
                 </div>
-                ))
-              )}
+              </div>
+            ) : (
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Select Workspace Workflow
+                </label>
+                {workflows.length === 0 ? (
+                  <p className="text-xs text-gray-500 py-2">
+                    No workflows in this workspace yet. Create one in{" "}
+                    <Link href="/studio" className="text-[#2342FF] underline">
+                      Canvas
+                    </Link>
+                    .
+                  </p>
+                ) : (
+                  <select
+                    value={activeWorkflow?.id || ""}
+                    onChange={(e) => setSelectedWorkflowId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-900 outline-none focus:border-[#2342FF]"
+                  >
+                    {workflows.map((wf) => (
+                      <option key={wf.id} value={wf.id}>
+                        {wf.name} ({wf.nodes.length} nodes)
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                Mock Input Item (JSON)
+              </label>
+              <textarea
+                rows={4}
+                value={mockInputText}
+                onChange={(e) => setMockInputText(e.target.value)}
+                className="w-full p-2.5 rounded-xl bg-gray-50 border border-gray-200 font-mono text-[11px] text-gray-900 outline-none focus:border-[#2342FF]"
+              />
             </div>
+
+            <label className="flex items-center gap-2 text-xs text-gray-700 cursor-pointer pt-1">
+              <input
+                type="checkbox"
+                checked={useLiveCredentials}
+                onChange={(e) => setUseLiveCredentials(e.target.checked)}
+                className="rounded border-gray-300 text-[#2342FF]"
+              />
+              <span>
+                Use real workspace credentials &amp; live API calls (unchecked = dry-run preview)
+              </span>
+            </label>
           </div>
 
-          {/* Live Runner Log Output (5 cols) */}
-          <div className="lg:col-span-5 space-y-3">
-            <div className="text-xs font-bold text-gray-400 uppercase tracking-wider px-1">
-              Runner Telemetry Stream
+          {/* Results, Credential Validation & Logs */}
+          <div className="lg:col-span-7 space-y-4">
+            {/* Credential Checks */}
+            {response?.credentialChecks && response.credentialChecks.length > 0 && (
+              <div className="bg-white p-4 rounded-2xl border border-gray-200 shadow-2xs space-y-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-gray-800">
+                  <ShieldCheck className="w-4 h-4 text-[#2342FF]" />
+                  <span>Credential Validation</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {response.credentialChecks.map((c) => (
+                    <div
+                      key={c.nodeId}
+                      className="px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs flex items-center justify-between"
+                    >
+                      <span className="font-medium text-gray-800 truncate">{c.nodeLabel}</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                          c.status === "valid"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : c.status === "missing"
+                            ? "bg-amber-50 text-amber-700"
+                            : "bg-gray-100 text-gray-600"
+                        }`}
+                      >
+                        {c.status === "not_required"
+                          ? "No Cred Needed"
+                          : `${c.connectorId}: ${c.status}`}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Node Execution Results & Error Trace */}
+            <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-2xs space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-gray-800 uppercase tracking-wider">
+                  Step Execution Results &amp; Outputs
+                </span>
+                {response?.result && (
+                  <span className="text-[11px] font-mono text-gray-500">
+                    {response.result.status} • {response.result.durationMs}ms
+                  </span>
+                )}
+              </div>
+
+              {nodeResultsList.length === 0 ? (
+                <p className="text-xs text-gray-500 py-6 text-center">
+                  Run an isolated test to inspect real node outputs, lineage, and errors.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {nodeResultsList.map((nr) => (
+                    <div
+                      key={nr.nodeId}
+                      className={`p-3.5 rounded-xl border ${
+                        nr.status === "failed"
+                          ? "bg-red-50/50 border-red-200"
+                          : "bg-gray-50 border-gray-200"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-2">
+                          {nr.status === "failed" ? (
+                            <XCircle className="w-4 h-4 text-red-600" />
+                          ) : (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                          )}
+                          <span className="font-bold text-xs text-gray-900">{nr.nodeId}</span>
+                        </div>
+                        <span className="font-mono text-[11px] text-gray-500">
+                          {nr.durationMs}ms • attempts: {nr.attempts}
+                        </span>
+                      </div>
+
+                      {nr.error && (
+                        <div className="mb-2 p-2 rounded-lg bg-red-100/70 text-red-800 font-mono text-[11px]">
+                          {nr.error}
+                        </div>
+                      )}
+
+                      <pre className="p-2.5 rounded-lg bg-white border border-gray-200 font-mono text-[11px] text-gray-800 overflow-x-auto max-h-48">
+                        {JSON.stringify(nr.outputs, null, 2)}
+                      </pre>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
-            <div className="p-4 rounded-2xl bg-black/70 border border-white/10 font-mono text-[11px] min-h-[360px] max-h-[460px] overflow-y-auto space-y-1.5 text-gray-300">
-              {logs.length === 0 ? (
-                <div className="text-gray-600 italic">No active simulation. Click &quot;Run Test Simulation&quot; to begin.</div>
-              ) : (
-                logs.map((line, i) => (
-                  <div
-                    key={i}
-                    className={
-                      line.includes("FAILURE")
-                        ? "text-red-400 font-semibold"
-                        : line.includes("STORAGE")
-                        ? "text-blue-300 font-semibold"
-                        : line.includes("completed")
-                        ? "text-emerald-400 font-bold"
-                        : "text-gray-300"
-                    }
-                  >
-                    {line}
-                  </div>
-                ))
-              )}
+            {/* Execution Logs & Test History */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="bg-gray-950 text-gray-200 p-4 rounded-2xl space-y-2">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-gray-400 uppercase">
+                  <Terminal className="w-3.5 h-3.5" />
+                  <span>Execution Logs</span>
+                </div>
+                <div className="font-mono text-[11px] max-h-40 overflow-y-auto space-y-1">
+                  {(response?.logs || []).length === 0 ? (
+                    <span className="text-gray-500">No logs yet.</span>
+                  ) : (
+                    response!.logs!.map((line, i) => <div key={i}>{line}</div>)
+                  )}
+                </div>
+              </div>
+
+              <div className="bg-white p-4 rounded-2xl border border-gray-200 space-y-2">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-gray-500 uppercase">
+                  <History className="w-3.5 h-3.5" />
+                  <span>Session Test History</span>
+                </div>
+                <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                  {history.length === 0 ? (
+                    <p className="text-xs text-gray-400">No test runs yet.</p>
+                  ) : (
+                    history.map((h) => (
+                      <div
+                        key={h.id}
+                        className="flex items-center justify-between text-xs px-2.5 py-1.5 rounded-lg bg-gray-50"
+                      >
+                        <span className="font-medium text-gray-800 truncate">{h.label}</span>
+                        <span className="font-mono text-[10px] text-gray-500">
+                          {h.status} · {h.durationMs}ms
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         </div>
