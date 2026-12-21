@@ -49,7 +49,7 @@ const findings = [];
 for (const dir of SCAN_DIRS) {
   for (const file of collectFiles(path.join(ROOT, dir))) {
     const rel = path.relative(ROOT, file);
-    if (rel.includes("__tests__") || rel.endsWith(".test.ts") || rel.endsWith(".spec.ts")) continue;
+    const isTestFile = rel.includes("__tests__") || rel.endsWith(".test.ts") || rel.endsWith(".spec.ts");
     const content = fs.readFileSync(file, "utf8");
     const isClient = /^\s*["']use client["']\s*;?/m.test(content);
     const lines = content.split(/\r?\n/);
@@ -66,7 +66,7 @@ for (const dir of SCAN_DIRS) {
         }
       }
 
-      if (isClient) {
+      if (isClient && !isTestFile) {
         const envMatch = line.match(/process\.env\.(?!NEXT_PUBLIC_|NODE_ENV\b)[A-Z0-9_]{3,}/);
         if (envMatch) {
           findings.push(`${rel}:${i + 1} [CLIENT_SERVER_ENV_LEAK] Server env ${envMatch[0]} in client component`);
