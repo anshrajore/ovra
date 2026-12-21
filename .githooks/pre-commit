@@ -1,4 +1,5 @@
 #!/usr/bin/env sh
-echo "[OVRA Guardian Agent] Scanning staged changes for API key leaks & security policy..."
+echo "[OVRA Guardian Agent] Running static security policy, secret-leak scan, and unit test suite..."
 node scripts/security-check.mjs || exit 1
 node scripts/secret-leak-agent.mjs || exit 1
+pnpm test || exit 1
