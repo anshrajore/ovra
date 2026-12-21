@@ -43,4 +43,23 @@ describe("Workflow Graph Validator", () => {
     expect(unknown.valid).toBe(false);
     expect(unknown.errors.some((e) => e.code === "UNKNOWN_NODE_TYPE")).toBe(true);
   });
+
+  it("rejects invalid ports, trigger targets, duplicate edge IDs, and invalid option configs", () => {
+    const badPort = validateWorkflowGraph({
+      nodes: [
+        { id: "n1", type: "ovra.if", label: "IF", status: "idle", config: { operator: "bad_op" } },
+        { id: "n2", type: "ovra.webhook", label: "Trigger", status: "idle" },
+      ],
+      edges: [
+        { id: "e1", source: "n1", sourceHandle: "nonexistent_port", target: "n2" },
+        { id: "e1", source: "n1", target: "n2" },
+      ],
+    });
+    expect(badPort.valid).toBe(false);
+    const codes = badPort.errors.map((e) => e.code);
+    expect(codes).toContain("INVALID_NODE_CONFIG");
+    expect(codes).toContain("INVALID_SOURCE_PORT");
+    expect(codes).toContain("INVALID_TARGET_PORT");
+    expect(codes).toContain("DUPLICATE_EDGE_ID");
+  });
 });

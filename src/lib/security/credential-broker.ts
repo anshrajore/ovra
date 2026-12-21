@@ -248,9 +248,14 @@ class CredentialBrokerImpl implements CredentialProvider {
       envelope: JSON.parse(ciphertext),
     });
 
-    // Save to DB if available
-    try {
-      if (db) {
+    // Save to DB (fail closed in production or whenever DB write fails)
+    if (!db && process.env.NODE_ENV === "production") {
+      this.memoryVault.delete(credId);
+      throw new Error("CREDENTIAL_STORAGE_ERROR: Durable database is required to store credentials in production.");
+    }
+
+    if (db) {
+      try {
         await db.insert(credentialConnections).values({
           id: credId as any,
           workspaceId: params.workspaceId as any,
@@ -269,9 +274,10 @@ class CredentialBrokerImpl implements CredentialProvider {
           action: "created",
           accessedBy: params.userId as any,
         });
+      } catch (e: any) {
+        this.memoryVault.delete(credId);
+        throw new Error(`CREDENTIAL_STORAGE_ERROR: Failed to persist credential: ${e?.message || "unknown error"}`);
       }
-    } catch (e) {
-      // In local mode without postgres running, in-memory vault keeps operations running seamlessly
     }
 
     return { id: credId, maskedKey };
