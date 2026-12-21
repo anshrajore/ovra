@@ -111,6 +111,7 @@ export function WorkflowCanvas({
     { nodes: initialNodes, edges: initialEdges, workflowNodes: workflow.nodes },
   ]);
   const [historyIndex, setHistoryIndex] = useState(0);
+  const [executionError, setExecutionError] = useState<string | null>(null);
 
   const pushHistory = useCallback(
     (newNodes: Node[], newEdges: Edge[], newWfNodes: WorkflowNodeData[]) => {
@@ -475,9 +476,10 @@ export function WorkflowCanvas({
     setEdges,
   ]);
 
-  // Full Interactive Test Run Simulation
+  // Server-backed Real-Time Execution (no silent simulator fallback)
   const handleTestRun = async () => {
     if (isRunning) return;
+    setExecutionError(null);
     setIsRunning(true);
     onExecutionStateChange?.(true);
 
@@ -550,79 +552,74 @@ export function WorkflowCanvas({
     };
 
     try {
-      let execResult: Awaited<ReturnType<typeof defaultExecutionProvider.executeWorkflowGraph>> | null = null;
-
-      try {
-        const startRes = await fetch("/api/v1/executions", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            workflowId: workflow.id,
-            workspaceId: workflow.workspaceId,
-            triggerType: "manual",
-            workflow,
-          }),
-        });
-
-        if (startRes.ok) {
-          const startJson = await startRes.json();
-          const serverExecId = startJson?.data?.executionId as string | undefined;
-          if (serverExecId) {
-            executionId = serverExecId;
-            execResult = await new Promise((resolve) => {
-              const es = new EventSource(
-                `/api/v1/executions/${encodeURIComponent(serverExecId)}/events?stream=true`
-              );
-              const finish = async () => {
-                es.close();
-                try {
-                  const finalRes = await fetch(`/api/v1/executions?id=${encodeURIComponent(serverExecId)}`);
-                  const finalJson = await finalRes.json();
-                  resolve(finalJson?.data || startJson.data);
-                } catch {
-                  resolve(startJson.data);
-                }
-              };
-              es.addEventListener("node.started", (ev) => {
-                const payload = JSON.parse((ev as MessageEvent).data);
-                if (payload.nodeId) applyNodeState(payload.nodeId, { status: "running" });
-              });
-              es.addEventListener("node.completed", (ev) => {
-                const payload = JSON.parse((ev as MessageEvent).data);
-                if (payload.nodeId) {
-                  applyNodeState(payload.nodeId, {
-                    status: "success",
-                    durationMs: payload.data?.durationMs,
-                    outputPayload: payload.data?.outputs ? { items: payload.data.outputs } : undefined,
-                  });
-                }
-              });
-              es.addEventListener("node.failed", (ev) => {
-                const payload = JSON.parse((ev as MessageEvent).data);
-                if (payload.nodeId) {
-                  applyNodeState(payload.nodeId, {
-                    status: "failed",
-                    durationMs: payload.data?.durationMs,
-                  });
-                }
-              });
-              es.addEventListener("execution.completed", () => void finish());
-              es.addEventListener("execution.failed", () => void finish());
-              es.onerror = () => void finish();
-            });
-          }
-        }
-      } catch {
-        // Fallback to local runtime if offline or unauthenticated guest preview
-      }
-
-      if (!execResult) {
-        execResult = await defaultExecutionProvider.executeWorkflowGraph(
+      const startRes = await fetch("/api/v1/executions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          workflowId: workflow.id,
+          workspaceId: workflow.workspaceId,
+          triggerType: "manual",
           workflow,
-          executionId,
-          (nodeId, state) => applyNodeState(nodeId, state)
+        }),
+      });
+
+      const startJson = await startRes.json().catch(() => null);
+      if (!startRes.ok) {
+        throw new Error(
+          startJson?.error || `Server execution rejected (HTTP ${startRes.status}). Sign in or check workspace permissions.`
         );
       }
+
+      const serverExecId = startJson?.data?.executionId as string | undefined;
+      if (!serverExecId) {
+        throw new Error("Server execution did not return an executionId.");
+      }
+
+      executionId = serverExecId;
+      const execResult: Awaited<ReturnType<typeof defaultExecutionProvider.executeWorkflowGraph>> =
+        await new Promise((resolve) => {
+          const es = new EventSource(
+            `/api/v1/executions/${encodeURIComponent(serverExecId)}/events?stream=true&workspaceId=${encodeURIComponent(workflow.workspaceId || "")}`
+          );
+          const finish = async () => {
+            es.close();
+            try {
+              const finalRes = await fetch(
+                `/api/v1/executions?id=${encodeURIComponent(serverExecId)}&workspaceId=${encodeURIComponent(workflow.workspaceId || "")}`
+              );
+              const finalJson = await finalRes.json();
+              resolve(finalJson?.data || startJson.data);
+            } catch {
+              resolve(startJson.data);
+            }
+          };
+          es.addEventListener("node.started", (ev) => {
+            const payload = JSON.parse((ev as MessageEvent).data);
+            if (payload.nodeId) applyNodeState(payload.nodeId, { status: "running" });
+          });
+          es.addEventListener("node.completed", (ev) => {
+            const payload = JSON.parse((ev as MessageEvent).data);
+            if (payload.nodeId) {
+              applyNodeState(payload.nodeId, {
+                status: "success",
+                durationMs: payload.data?.durationMs,
+                outputPayload: payload.data?.outputs ? { items: payload.data.outputs } : undefined,
+              });
+            }
+          });
+          es.addEventListener("node.failed", (ev) => {
+            const payload = JSON.parse((ev as MessageEvent).data);
+            if (payload.nodeId) {
+              applyNodeState(payload.nodeId, {
+                status: "failed",
+                durationMs: payload.data?.durationMs,
+              });
+            }
+          });
+          es.addEventListener("execution.completed", () => void finish());
+          es.addEventListener("execution.failed", () => void finish());
+          es.onerror = () => void finish();
+        });
 
       // Record truthful execution in app store
       const execDuration = Date.now() - execStartTime;
@@ -661,7 +658,9 @@ export function WorkflowCanvas({
           colors: ["#2342FF", "#10B981", "#6366F1", "#FACC15"],
         });
       }
-    } catch (err) {
+    } catch (err: any) {
+      const msg = err?.message || "Server execution failed.";
+      setExecutionError(msg);
       console.error("Test run error:", err);
       appStore.addExecutionRecord({
         id: executionId,
@@ -901,6 +900,19 @@ export function WorkflowCanvas({
             onExploreTemplates={() => router.push("/templates")}
             onImportJSON={handleImportJSONClick}
           />
+        )}
+
+        {executionError && (
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-30 max-w-lg w-[90%] px-4 py-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium shadow-md flex items-center justify-between gap-3">
+            <span>{executionError}</span>
+            <button
+              type="button"
+              onClick={() => setExecutionError(null)}
+              className="text-red-500 hover:text-red-800 font-bold"
+            >
+              Dismiss
+            </button>
+          </div>
         )}
 
         <ReactFlow

@@ -7,6 +7,7 @@ import {
   getServerV2ExecutionWorkspace,
   runServerV2Workflow,
 } from "@/lib/engine/v2/run-server-workflow";
+import { validateWorkflowGraph } from "@/lib/engine/v2/graph-validator";
 
 const StartExecutionSchema = z.object({
   workflowId: z.string().min(1),
@@ -34,6 +35,24 @@ export async function POST(request: Request) {
 
   try {
     const workflow = parsed.data.workflow;
+    if (Array.isArray(workflow?.nodes)) {
+      const validation = validateWorkflowGraph({
+        nodes: workflow.nodes,
+        edges: Array.isArray(workflow.edges) ? workflow.edges : [],
+        requireNonEmpty: true,
+      });
+      if (!validation.valid) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: validation.errors[0]?.message || "Invalid workflow graph",
+            validationErrors: validation.errors,
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     const isV2Workflow =
       Array.isArray(workflow?.nodes) &&
       workflow.nodes.some((n: { type?: string }) => String(n?.type || "").startsWith("ovra."));
