@@ -101,9 +101,20 @@ export function StudioHeader({ onOpenAIStudio }: StudioHeaderProps) {
           {/* Center Nav Pills */}
           <nav className="flex items-center gap-1.5 bg-gray-100/70 p-1 rounded-full border border-gray-200/60 text-xs font-semibold">
             <Link
+              href="/studio"
+              className={`px-4 py-1.5 rounded-full transition-all ${
+                pathname.startsWith("/studio")
+                  ? "bg-[#2342FF] text-white shadow-sm"
+                  : "text-gray-600 hover:text-gray-950 hover:bg-white/80"
+              }`}
+            >
+              Canvas
+            </Link>
+
+            <Link
               href="/workflows"
               className={`px-4 py-1.5 rounded-full transition-all ${
-                pathname.startsWith("/workflows") || pathname.startsWith("/studio")
+                pathname.startsWith("/workflows")
                   ? "bg-[#1E1F24] text-white shadow-sm"
                   : "text-gray-600 hover:text-gray-950 hover:bg-white/80"
               }`}
@@ -111,13 +122,28 @@ export function StudioHeader({ onOpenAIStudio }: StudioHeaderProps) {
               Workflows
             </Link>
 
-            <button
-              onClick={onOpenAIStudio}
-              className="px-4 py-1.5 text-gray-600 hover:text-gray-950 hover:bg-white/80 rounded-full transition-all flex items-center gap-1"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-purple-600" />
-              AI Studio
-            </button>
+            {onOpenAIStudio ? (
+              <button
+                type="button"
+                onClick={onOpenAIStudio}
+                className="px-4 py-1.5 text-gray-600 hover:text-gray-950 hover:bg-white/80 rounded-full transition-all flex items-center gap-1"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+                AI Studio
+              </button>
+            ) : (
+              <Link
+                href="/ai-studio"
+                className={`px-4 py-1.5 rounded-full transition-all flex items-center gap-1 ${
+                  pathname.startsWith("/ai-studio")
+                    ? "bg-[#1E1F24] text-white shadow-sm"
+                    : "text-gray-600 hover:text-gray-950 hover:bg-white/80"
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+                AI Studio
+              </Link>
+            )}
 
             <Link
               href="/templates"
