@@ -141,7 +141,6 @@ export default function AIStudioPage() {
           label: "Webhook Trigger",
           subtitle: "Inbound event payload",
           status: "idle",
-          position: { x: 120, y: 200 },
           config: { httpMethod: "POST", path: "ai-automation" },
         },
         {
@@ -150,7 +149,6 @@ export default function AIStudioPage() {
           label: `AI Agent (${model})`,
           subtitle: "Configured in AI Studio",
           status: "idle",
-          position: { x: 440, y: 200 },
           config: {
             model,
             systemPrompt,
@@ -164,7 +162,6 @@ export default function AIStudioPage() {
           label: "Format Output",
           subtitle: "Normalize AI response",
           status: "idle",
-          position: { x: 760, y: 200 },
           config: { mode: "merge", assignments: { source: "ai_studio", model } },
         },
       ],

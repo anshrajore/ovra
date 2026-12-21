@@ -1,6 +1,6 @@
 import { registerBuiltinNodesV2 } from "@/lib/nodes/v2/builtins";
 import { v2NodeRegistry } from "@/lib/nodes/v2/registry";
-import type { WorkflowEdge, WorkflowNodeData } from "@/lib/types/workflow";
+import type { WorkflowDefinition, WorkflowNodeData } from "@/lib/types/workflow";
 
 export interface GraphValidationIssue {
   code: string;
@@ -19,7 +19,7 @@ export interface GraphValidationResult {
  */
 export function validateWorkflowGraph(params: {
   nodes: WorkflowNodeData[];
-  edges: WorkflowEdge[];
+  edges: WorkflowDefinition["edges"];
   requireNonEmpty?: boolean;
 }): GraphValidationResult {
   registerBuiltinNodesV2();
