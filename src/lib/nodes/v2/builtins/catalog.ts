@@ -79,10 +79,30 @@ import { pineconeNodeV2 } from "./pinecone";
 import { gitLabNodeV2 } from "./gitlab";
 import { zohoCrmNodeV2 } from "./zoho-crm";
 import { cashfreeNodeV2 } from "./cashfree";
+import { microsoftTeamsNodeV2 } from "./microsoft-teams";
+import { microsoftOutlookNodeV2 } from "./microsoft-outlook";
+import { dropboxNodeV2 } from "./dropbox";
+import { boxNodeV2 } from "./box";
+import { pagerDutyNodeV2 } from "./pagerduty";
+import { sentryNodeV2 } from "./sentry";
+import { datadogNodeV2 } from "./datadog";
+import { postHogNodeV2 } from "./posthog";
+import { mixpanelNodeV2 } from "./mixpanel";
+import { figmaNodeV2 } from "./figma";
+import { vercelNodeV2 } from "./vercel";
+import { netlifyNodeV2 } from "./netlify";
+import { digitalOceanNodeV2 } from "./digitalocean";
+import { todoistNodeV2 } from "./todoist";
+import { mondayNodeV2 } from "./monday";
+import { pipedriveNodeV2 } from "./pipedrive";
+import { typeformNodeV2 } from "./typeform";
+import { calendlyNodeV2 } from "./calendly";
+import { freshdeskNodeV2 } from "./freshdesk";
+import { gupshupNodeV2 } from "./gupshup";
 import { whatsAppCloudNodeV2, razorpayNodeV2, upiNodeV2 } from "./india-connectors";
 
 /**
- * Browser-safe metadata catalog for all 82 built-in v2 nodes.
+ * Browser-safe metadata catalog for all 102 built-in v2 nodes.
  * Excludes server-only execution runners (such as child_process Code sandbox).
  */
 export const codeNodeDescriptionV2: INodeTypeDescription = {
@@ -193,6 +213,26 @@ export const BUILTIN_NODE_CATALOG_V2: INodeTypeDescription[] = [
   gitLabNodeV2.description,
   zohoCrmNodeV2.description,
   cashfreeNodeV2.description,
+  microsoftTeamsNodeV2.description,
+  microsoftOutlookNodeV2.description,
+  dropboxNodeV2.description,
+  boxNodeV2.description,
+  pagerDutyNodeV2.description,
+  sentryNodeV2.description,
+  datadogNodeV2.description,
+  postHogNodeV2.description,
+  mixpanelNodeV2.description,
+  figmaNodeV2.description,
+  vercelNodeV2.description,
+  netlifyNodeV2.description,
+  digitalOceanNodeV2.description,
+  todoistNodeV2.description,
+  mondayNodeV2.description,
+  pipedriveNodeV2.description,
+  typeformNodeV2.description,
+  calendlyNodeV2.description,
+  freshdeskNodeV2.description,
+  gupshupNodeV2.description,
   whatsAppCloudNodeV2.description,
   razorpayNodeV2.description,
   upiNodeV2.description,
