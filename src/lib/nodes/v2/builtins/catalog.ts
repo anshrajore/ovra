@@ -49,10 +49,40 @@ import { geminiNodeV2 } from "./gemini";
 import { anthropicNodeV2 } from "./anthropic";
 import { telegramNodeV2 } from "./telegram";
 import { resendNodeV2 } from "./resend";
+import { editFieldsNodeV2 } from "./edit-fields";
+import { dateTimeNodeV2 } from "./date-time";
+import { cryptoNodeV2 } from "./crypto";
+import { removeDuplicatesNodeV2 } from "./remove-duplicates";
+import { sortNodeV2 } from "./sort";
+import { limitNodeV2 } from "./limit";
+import { htmlExtractNodeV2 } from "./html-extract";
+import { markdownNodeV2 } from "./markdown";
+import { summarizeNodeV2 } from "./summarize";
+import { noOpNodeV2 } from "./no-op";
+import { airtableNodeV2 } from "./airtable";
+import { hubspotNodeV2 } from "./hubspot";
+import { linearNodeV2 } from "./linear";
+import { jiraNodeV2 } from "./jira";
+import { asanaNodeV2 } from "./asana";
+import { trelloNodeV2 } from "./trello";
+import { clickUpNodeV2 } from "./clickup";
+import { zendeskNodeV2 } from "./zendesk";
+import { intercomNodeV2 } from "./intercom";
+import { salesforceNodeV2 } from "./salesforce";
+import { shopifyNodeV2 } from "./shopify";
+import { twilioNodeV2 } from "./twilio";
+import { sendGridNodeV2 } from "./sendgrid";
+import { mailchimpNodeV2 } from "./mailchimp";
+import { cloudflareNodeV2 } from "./cloudflare";
+import { supabaseNodeV2 } from "./supabase";
+import { pineconeNodeV2 } from "./pinecone";
+import { gitLabNodeV2 } from "./gitlab";
+import { zohoCrmNodeV2 } from "./zoho-crm";
+import { cashfreeNodeV2 } from "./cashfree";
 import { whatsAppCloudNodeV2, razorpayNodeV2, upiNodeV2 } from "./india-connectors";
 
 /**
- * Browser-safe metadata catalog for all 52 built-in v2 nodes.
+ * Browser-safe metadata catalog for all 82 built-in v2 nodes.
  * Excludes server-only execution runners (such as child_process Code sandbox).
  */
 export const codeNodeDescriptionV2: INodeTypeDescription = {
@@ -133,6 +163,36 @@ export const BUILTIN_NODE_CATALOG_V2: INodeTypeDescription[] = [
   anthropicNodeV2.description,
   telegramNodeV2.description,
   resendNodeV2.description,
+  editFieldsNodeV2.description,
+  dateTimeNodeV2.description,
+  cryptoNodeV2.description,
+  removeDuplicatesNodeV2.description,
+  sortNodeV2.description,
+  limitNodeV2.description,
+  htmlExtractNodeV2.description,
+  markdownNodeV2.description,
+  summarizeNodeV2.description,
+  noOpNodeV2.description,
+  airtableNodeV2.description,
+  hubspotNodeV2.description,
+  linearNodeV2.description,
+  jiraNodeV2.description,
+  asanaNodeV2.description,
+  trelloNodeV2.description,
+  clickUpNodeV2.description,
+  zendeskNodeV2.description,
+  intercomNodeV2.description,
+  salesforceNodeV2.description,
+  shopifyNodeV2.description,
+  twilioNodeV2.description,
+  sendGridNodeV2.description,
+  mailchimpNodeV2.description,
+  cloudflareNodeV2.description,
+  supabaseNodeV2.description,
+  pineconeNodeV2.description,
+  gitLabNodeV2.description,
+  zohoCrmNodeV2.description,
+  cashfreeNodeV2.description,
   whatsAppCloudNodeV2.description,
   razorpayNodeV2.description,
   upiNodeV2.description,
