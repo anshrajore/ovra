@@ -80,6 +80,26 @@ import { pineconeNodeV2 } from "./pinecone";
 import { gitLabNodeV2 } from "./gitlab";
 import { zohoCrmNodeV2 } from "./zoho-crm";
 import { cashfreeNodeV2 } from "./cashfree";
+import { microsoftTeamsNodeV2 } from "./microsoft-teams";
+import { microsoftOutlookNodeV2 } from "./microsoft-outlook";
+import { dropboxNodeV2 } from "./dropbox";
+import { boxNodeV2 } from "./box";
+import { pagerDutyNodeV2 } from "./pagerduty";
+import { sentryNodeV2 } from "./sentry";
+import { datadogNodeV2 } from "./datadog";
+import { postHogNodeV2 } from "./posthog";
+import { mixpanelNodeV2 } from "./mixpanel";
+import { figmaNodeV2 } from "./figma";
+import { vercelNodeV2 } from "./vercel";
+import { netlifyNodeV2 } from "./netlify";
+import { digitalOceanNodeV2 } from "./digitalocean";
+import { todoistNodeV2 } from "./todoist";
+import { mondayNodeV2 } from "./monday";
+import { pipedriveNodeV2 } from "./pipedrive";
+import { typeformNodeV2 } from "./typeform";
+import { calendlyNodeV2 } from "./calendly";
+import { freshdeskNodeV2 } from "./freshdesk";
+import { gupshupNodeV2 } from "./gupshup";
 import { whatsAppCloudNodeV2, razorpayNodeV2, upiNodeV2 } from "./india-connectors";
 
 export const BUILTIN_NODES_V2 = [
@@ -162,6 +182,26 @@ export const BUILTIN_NODES_V2 = [
   gitLabNodeV2,
   zohoCrmNodeV2,
   cashfreeNodeV2,
+  microsoftTeamsNodeV2,
+  microsoftOutlookNodeV2,
+  dropboxNodeV2,
+  boxNodeV2,
+  pagerDutyNodeV2,
+  sentryNodeV2,
+  datadogNodeV2,
+  postHogNodeV2,
+  mixpanelNodeV2,
+  figmaNodeV2,
+  vercelNodeV2,
+  netlifyNodeV2,
+  digitalOceanNodeV2,
+  todoistNodeV2,
+  mondayNodeV2,
+  pipedriveNodeV2,
+  typeformNodeV2,
+  calendlyNodeV2,
+  freshdeskNodeV2,
+  gupshupNodeV2,
   whatsAppCloudNodeV2,
   razorpayNodeV2,
   upiNodeV2,
@@ -237,4 +277,24 @@ export * from "./pinecone";
 export * from "./gitlab";
 export * from "./zoho-crm";
 export * from "./cashfree";
+export * from "./microsoft-teams";
+export * from "./microsoft-outlook";
+export * from "./dropbox";
+export * from "./box";
+export * from "./pagerduty";
+export * from "./sentry";
+export * from "./datadog";
+export * from "./posthog";
+export * from "./mixpanel";
+export * from "./figma";
+export * from "./vercel";
+export * from "./netlify";
+export * from "./digitalocean";
+export * from "./todoist";
+export * from "./monday";
+export * from "./pipedrive";
+export * from "./typeform";
+export * from "./calendly";
+export * from "./freshdesk";
+export * from "./gupshup";
 export * from "./india-connectors";
