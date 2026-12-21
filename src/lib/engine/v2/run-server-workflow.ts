@@ -11,9 +11,14 @@ import { registerBuiltinNodesV2 } from "@/lib/nodes/v2/builtins";
 import { executeDAGWorkflow } from "./dag-executor";
 
 const serverExecutionResults = new Map<string, ExecutionResult>();
+const executionWorkspaceMap = new Map<string, string>();
 
 export function getServerV2ExecutionResult(executionId: string): ExecutionResult | undefined {
   return serverExecutionResults.get(executionId);
+}
+
+export function getServerV2ExecutionWorkspace(executionId: string): string | undefined {
+  return executionWorkspaceMap.get(executionId);
 }
 
 /**
@@ -44,6 +49,7 @@ export async function runServerV2Workflow(params: {
     ),
   };
   serverExecutionResults.set(params.executionId, initial);
+  executionWorkspaceMap.set(params.executionId, params.workspaceId);
 
   const emit = async (evt: ExecutionEventPayload) => {
     await supabaseRealtimeProvider.emitEvent(evt);
@@ -84,7 +90,9 @@ export async function runServerV2Workflow(params: {
       }
       const lease = await credentialBroker.acquireLease(credId, {
         workspaceId: params.workspaceId,
+        connectorId: connectorName,
         userId: params.userId,
+        executionId: params.executionId,
       });
       return lease.decryptedData;
     },

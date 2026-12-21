@@ -4,6 +4,7 @@ import { defaultExecutionProvider } from "@/lib/simulator/engine";
 import { requireSessionContext } from "@/lib/security/auth-guard";
 import {
   getServerV2ExecutionResult,
+  getServerV2ExecutionWorkspace,
   runServerV2Workflow,
 } from "@/lib/engine/v2/run-server-workflow";
 
@@ -88,16 +89,25 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const auth = await requireSessionContext(request, { minRole: "viewer" });
+  const { searchParams } = new URL(request.url);
+  const requestedWorkspaceId = searchParams.get("workspaceId") || undefined;
+  const auth = await requireSessionContext(request, { minRole: "viewer", requestedWorkspaceId });
   if (!auth.ok) return auth.response;
 
-  const { searchParams } = new URL(request.url);
   const executionId = searchParams.get("id");
 
   if (!executionId) {
     return NextResponse.json(
       { success: false, error: "Missing execution id parameter" },
       { status: 400 }
+    );
+  }
+
+  const ownerWorkspaceId = getServerV2ExecutionWorkspace(executionId);
+  if (ownerWorkspaceId && ownerWorkspaceId !== auth.ctx.workspaceId) {
+    return NextResponse.json(
+      { success: false, error: "Forbidden: execution belongs to another workspace" },
+      { status: 403 }
     );
   }
 

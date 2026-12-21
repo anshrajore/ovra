@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseRealtimeProvider } from "@/lib/providers/supabase-realtime";
+import { requireSessionContext } from "@/lib/security/auth-guard";
+import { getServerV2ExecutionWorkspace } from "@/lib/engine/v2/run-server-workflow";
 
 export async function GET(
   request: Request,
@@ -8,6 +10,21 @@ export async function GET(
   try {
     const { id } = await params;
     const { searchParams } = new URL(request.url);
+    const requestedWorkspaceId = searchParams.get("workspaceId") || undefined;
+
+    const auth = await requireSessionContext(request, {
+      minRole: "viewer",
+      requestedWorkspaceId,
+    });
+    if (!auth.ok) return auth.response;
+
+    const ownerWorkspaceId = getServerV2ExecutionWorkspace(id);
+    if (ownerWorkspaceId && ownerWorkspaceId !== auth.ctx.workspaceId) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: execution belongs to another workspace" },
+        { status: 403 }
+      );
+    }
     const lastEventId = request.headers.get("last-event-id");
     const since = parseInt(
       searchParams.get("since") || lastEventId || "0",
