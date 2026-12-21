@@ -50,6 +50,36 @@ import { geminiNodeV2 } from "./gemini";
 import { anthropicNodeV2 } from "./anthropic";
 import { telegramNodeV2 } from "./telegram";
 import { resendNodeV2 } from "./resend";
+import { editFieldsNodeV2 } from "./edit-fields";
+import { dateTimeNodeV2 } from "./date-time";
+import { cryptoNodeV2 } from "./crypto";
+import { removeDuplicatesNodeV2 } from "./remove-duplicates";
+import { sortNodeV2 } from "./sort";
+import { limitNodeV2 } from "./limit";
+import { htmlExtractNodeV2 } from "./html-extract";
+import { markdownNodeV2 } from "./markdown";
+import { summarizeNodeV2 } from "./summarize";
+import { noOpNodeV2 } from "./no-op";
+import { airtableNodeV2 } from "./airtable";
+import { hubspotNodeV2 } from "./hubspot";
+import { linearNodeV2 } from "./linear";
+import { jiraNodeV2 } from "./jira";
+import { asanaNodeV2 } from "./asana";
+import { trelloNodeV2 } from "./trello";
+import { clickUpNodeV2 } from "./clickup";
+import { zendeskNodeV2 } from "./zendesk";
+import { intercomNodeV2 } from "./intercom";
+import { salesforceNodeV2 } from "./salesforce";
+import { shopifyNodeV2 } from "./shopify";
+import { twilioNodeV2 } from "./twilio";
+import { sendGridNodeV2 } from "./sendgrid";
+import { mailchimpNodeV2 } from "./mailchimp";
+import { cloudflareNodeV2 } from "./cloudflare";
+import { supabaseNodeV2 } from "./supabase";
+import { pineconeNodeV2 } from "./pinecone";
+import { gitLabNodeV2 } from "./gitlab";
+import { zohoCrmNodeV2 } from "./zoho-crm";
+import { cashfreeNodeV2 } from "./cashfree";
 import { whatsAppCloudNodeV2, razorpayNodeV2, upiNodeV2 } from "./india-connectors";
 
 export const BUILTIN_NODES_V2 = [
@@ -102,6 +132,36 @@ export const BUILTIN_NODES_V2 = [
   anthropicNodeV2,
   telegramNodeV2,
   resendNodeV2,
+  editFieldsNodeV2,
+  dateTimeNodeV2,
+  cryptoNodeV2,
+  removeDuplicatesNodeV2,
+  sortNodeV2,
+  limitNodeV2,
+  htmlExtractNodeV2,
+  markdownNodeV2,
+  summarizeNodeV2,
+  noOpNodeV2,
+  airtableNodeV2,
+  hubspotNodeV2,
+  linearNodeV2,
+  jiraNodeV2,
+  asanaNodeV2,
+  trelloNodeV2,
+  clickUpNodeV2,
+  zendeskNodeV2,
+  intercomNodeV2,
+  salesforceNodeV2,
+  shopifyNodeV2,
+  twilioNodeV2,
+  sendGridNodeV2,
+  mailchimpNodeV2,
+  cloudflareNodeV2,
+  supabaseNodeV2,
+  pineconeNodeV2,
+  gitLabNodeV2,
+  zohoCrmNodeV2,
+  cashfreeNodeV2,
   whatsAppCloudNodeV2,
   razorpayNodeV2,
   upiNodeV2,
@@ -147,4 +207,34 @@ export * from "./gemini";
 export * from "./anthropic";
 export * from "./telegram";
 export * from "./resend";
+export * from "./edit-fields";
+export * from "./date-time";
+export * from "./crypto";
+export * from "./remove-duplicates";
+export * from "./sort";
+export * from "./limit";
+export * from "./html-extract";
+export * from "./markdown";
+export * from "./summarize";
+export * from "./no-op";
+export * from "./airtable";
+export * from "./hubspot";
+export * from "./linear";
+export * from "./jira";
+export * from "./asana";
+export * from "./trello";
+export * from "./clickup";
+export * from "./zendesk";
+export * from "./intercom";
+export * from "./salesforce";
+export * from "./shopify";
+export * from "./twilio";
+export * from "./sendgrid";
+export * from "./mailchimp";
+export * from "./cloudflare";
+export * from "./supabase";
+export * from "./pinecone";
+export * from "./gitlab";
+export * from "./zoho-crm";
+export * from "./cashfree";
 export * from "./india-connectors";
