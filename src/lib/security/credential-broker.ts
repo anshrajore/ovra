@@ -149,60 +149,68 @@ class CredentialBrokerImpl implements CredentialProvider {
       executionId?: string;
       nodeId?: string;
       workspaceId?: string;
+      connectorId?: string;
       userId?: string;
     }
   ): Promise<CredentialLease> {
+    if (!context.workspaceId) {
+      throw new Error("CREDENTIAL_ACCESS_DENIED: workspaceId is required to lease credentials.");
+    }
+
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString(); // 15-minute lease
     let decryptedData: Record<string, string> = {};
 
-    // 1. Check in-memory vault first
+    // 1. Check in-memory vault first (strictly scoped by workspaceId & connectorId)
     const mem = this.memoryVault.get(credentialId);
     if (mem) {
+      if (mem.workspaceId !== context.workspaceId) {
+        throw new Error(`CREDENTIAL_ACCESS_DENIED: Credential ${credentialId} does not belong to workspace.`);
+      }
+      if (context.connectorId && mem.connectorId !== context.connectorId) {
+        throw new Error(`CREDENTIAL_CONNECTOR_MISMATCH: Expected ${context.connectorId}, got ${mem.connectorId}.`);
+      }
       if (mem.revokedAt) {
         throw new Error(`Credential ${credentialId} has been revoked.`);
       }
       decryptedData = this.decryptEnvelope(JSON.stringify(mem.envelope));
     } else {
-      // 2. Query from database if DB connection is active
-      try {
-        if (db) {
-          const rows = await db
-            .select()
-            .from(credentialConnections)
-            .where(
-              and(
-                eq(credentialConnections.id, credentialId as any),
-                isNull(credentialConnections.revokedAt)
-              )
-            )
-            .limit(1);
-
-          if (!rows.length) {
-            throw new Error(`Credential ${credentialId} not found or has been revoked.`);
-          }
-
-          const cred = rows[0];
-          decryptedData = this.decryptEnvelope(cred.encryptedPayload);
-
-          // Record audit trail in database
-          await db.insert(credentialAudit).values({
-            workspaceId: cred.workspaceId,
-            credentialId: cred.id,
-            action: "leased",
-            executionId: context.executionId as any,
-            nodeId: context.nodeId,
-            accessedBy: context.userId as any,
-          });
-        }
-      } catch (err: any) {
-        // Fallback for mocked credential IDs or test environments
-        if (Object.keys(decryptedData).length === 0) {
-          decryptedData = {
-            apiKey: `mock_leased_key_${credentialId}`,
-            mode: "simulated_secure_lease",
-          };
-        }
+      // 2. Query from database (fail closed on missing DB, missing record, or decryption failure)
+      if (!db) {
+        throw new Error(`Credential ${credentialId} not found in workspace ${context.workspaceId}.`);
       }
+
+      const rows = await db
+        .select()
+        .from(credentialConnections)
+        .where(
+          and(
+            eq(credentialConnections.id, credentialId as any),
+            eq(credentialConnections.workspaceId, context.workspaceId as any),
+            isNull(credentialConnections.revokedAt)
+          )
+        )
+        .limit(1);
+
+      if (!rows.length) {
+        throw new Error(`Credential ${credentialId} not found, revoked, or belongs to another workspace.`);
+      }
+
+      const cred = rows[0];
+      if (context.connectorId && cred.connectorId !== context.connectorId) {
+        throw new Error(`CREDENTIAL_CONNECTOR_MISMATCH: Expected ${context.connectorId}, got ${cred.connectorId}.`);
+      }
+
+      decryptedData = this.decryptEnvelope(cred.encryptedPayload);
+
+      // Record audit trail in database
+      await db.insert(credentialAudit).values({
+        workspaceId: cred.workspaceId,
+        credentialId: cred.id,
+        action: "leased",
+        executionId: context.executionId as any,
+        nodeId: context.nodeId,
+        accessedBy: context.userId as any,
+      });
     }
 
     return {
