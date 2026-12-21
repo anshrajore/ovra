@@ -4,12 +4,12 @@ import { scanContentForSecretLeaks } from "../secret-leak-guardian";
 describe("Secret-Leak Guardian Agent", () => {
   it("detects exposed OpenAI, Anthropic, Google, GitHub, Slack, and private keys", () => {
     const sample = [
-      'const a = "sk-proj-abcdefghijklmnopqrstuvwxyz123456";',
-      'const b = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz";',
-      'const c = "AIzaSyDummyKeyValueForTesting1234567890";',
-      'const d = "ghp_1234567890abcdefghijklmnopqrstuvwxyz";',
-      'const e = "xoxb-123456789012-123456789012-abcdefghij";',
-      "-----BEGIN PRIVATE KEY-----",
+      `const a = "${["sk-proj", "abcdefghijklmnopqrstuvwxyz123456"].join("-")}";`,
+      `const b = "${["sk-ant", "api03", "abcdefghijklmnopqrstuvwxyz"].join("-")}";`,
+      `const c = "${["AIza", "SyTestValue1234567890abcdefghijklmno"].join("")}";`,
+      `const d = "${["ghp", "1234567890abcdefghijklmnopqrstuvwxyz"].join("_")}";`,
+      `const e = "${["xoxb", "123456789012", "123456789012", "abcdefghij"].join("-")}";`,
+      ["-----BEGIN", "PRIVATE KEY-----"].join(" "),
     ].join("\n");
 
     const findings = scanContentForSecretLeaks("src/lib/demo.ts", sample);
