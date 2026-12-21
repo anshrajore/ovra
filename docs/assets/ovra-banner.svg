@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340" role="img" aria-label="OVRA Workflow Automation Platform">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B0F1A"/>
+      <stop offset="60%" stop-color="#111827"/>
+      <stop offset="100%" stop-color="#16224A"/>
+    </linearGradient>
+    <linearGradient id="cobalt" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2342FF"/>
+      <stop offset="100%" stop-color="#4F6BFF"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#FFFFFF" stroke-opacity="0.04" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="340" rx="20" fill="url(#bg)"/>
+  <rect width="1200" height="340" rx="20" fill="url(#grid)"/>
+
+  <!-- Cobalt Logo Mark -->
+  <rect x="64" y="64" width="56" height="56" rx="14" fill="url(#cobalt)"/>
+  <circle cx="82" cy="92" r="6" fill="none" stroke="#FFFFFF" stroke-width="3"/>
+  <circle cx="102" cy="92" r="6" fill="none" stroke="#FFFFFF" stroke-width="3"/>
+  <line x1="88" y1="92" x2="96" y2="92" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- Brand & Tagline -->
+  <text x="136" y="96" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="36" font-weight="800" fill="#FFFFFF" letter-spacing="-0.5">OVRA</text>
+  <text x="242" y="94" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14" font-weight="600" fill="#93C5FD">v2.5</text>
+
+  <text x="64" y="162" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="34" font-weight="800" fill="#FAF5EE" letter-spacing="-0.8">Visual Workflow Automation &amp; AI Orchestration</text>
+  <text x="64" y="198" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="16" fill="#CBD5E1">Build, test, and run deterministic multi-step automations with 102+ native nodes, OAuth2 PKCE, and live SSE telemetry.</text>
+
+  <!-- Feature Pills -->
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12" font-weight="600">
+    <rect x="64" y="236" width="136" height="32" rx="16" fill="#2342FF" fill-opacity="0.22" stroke="#4F6BFF" stroke-opacity="0.5"/>
+    <text x="132" y="256" text-anchor="middle" fill="#E0E7FF">102+ Built-In Nodes</text>
+
+    <rect x="212" y="236" width="166" height="32" rx="16" fill="#10B981" fill-opacity="0.16" stroke="#10B981" stroke-opacity="0.45"/>
+    <text x="295" y="256" text-anchor="middle" fill="#A7F3D0">Google Workspace (24)</text>
+
+    <rect x="390" y="236" width="150" height="32" rx="16" fill="#F59E0B" fill-opacity="0.16" stroke="#F59E0B" stroke-opacity="0.45"/>
+    <text x="465" y="256" text-anchor="middle" fill="#FDE68A">SSRF &amp; RLS Hardened</text>
+
+    <rect x="552" y="236" width="154" height="32" rx="16" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.2"/>
+    <text x="629" y="256" text-anchor="middle" fill="#F1F5F9">Real-Time SSE Canvas</text>
+  </g>
+
+  <!-- Decorative Node Graph on Right -->
+  <g transform="translate(820, 74)">
+    <path d="M 90 45 C 145 45, 145 95, 200 95" fill="none" stroke="#4F6BFF" stroke-width="2.5" stroke-dasharray="6 4"/>
+    <path d="M 90 145 C 145 145, 145 95, 200 95" fill="none" stroke="#10B981" stroke-width="2.5"/>
+
+    <rect x="0" y="20" width="110" height="50" rx="12" fill="#1E293B" stroke="#4F6BFF" stroke-width="1.5"/>
+    <text x="55" y="50" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">Trigger</text>
+
+    <rect x="0" y="120" width="110" height="50" rx="12" fill="#1E293B" stroke="#10B981" stroke-width="1.5"/>
+    <text x="55" y="150" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">Sheets / AI</text>
+
+    <rect x="195" y="70" width="120" height="50" rx="12" fill="url(#cobalt)"/>
+    <text x="255" y="100" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">OVRA Runtime</text>
+  </g>
+</svg>

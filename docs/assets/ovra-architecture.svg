@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 220" width="1100" height="220" role="img" aria-label="OVRA Execution Architecture">
+  <rect width="1100" height="220" rx="16" fill="#FAF5EE" stroke="#E5E7EB"/>
+
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+    <!-- Step 1 -->
+    <rect x="28" y="46" width="185" height="128" rx="14" fill="#FFFFFF" stroke="#D1D5DB"/>
+    <rect x="28" y="46" width="185" height="6" rx="3" fill="#2342FF"/>
+    <text x="48" y="84" font-size="13" font-weight="700" fill="#111827">1. Triggers</text>
+    <text x="48" y="108" font-size="11" fill="#4B5563">Webhooks, Cron Schedules,</text>
+    <text x="48" y="125" font-size="11" fill="#4B5563">Google Polling Cursors,</text>
+    <text x="48" y="142" font-size="11" fill="#4B5563">&amp; Error Workflows</text>
+
+    <path d="M 218 110 L 248 110" stroke="#2342FF" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <!-- Step 2 -->
+    <rect x="252" y="46" width="185" height="128" rx="14" fill="#FFFFFF" stroke="#D1D5DB"/>
+    <rect x="252" y="46" width="185" height="6" rx="3" fill="#6366F1"/>
+    <text x="272" y="84" font-size="13" font-weight="700" fill="#111827">2. AST Expressions</text>
+    <text x="272" y="108" font-size="11" fill="#4B5563">Zero-eval parser for</text>
+    <text x="272" y="125" font-size="11" fill="#4B5563">{{$json}}, {{$node}}, &amp;</text>
+    <text x="272" y="142" font-size="11" fill="#4B5563">pairedItem lineage</text>
+
+    <path d="M 442 110 L 472 110" stroke="#2342FF" stroke-width="2"/>
+
+    <!-- Step 3 -->
+    <rect x="476" y="46" width="185" height="128" rx="14" fill="#FFFFFF" stroke="#D1D5DB"/>
+    <rect x="476" y="46" width="185" height="6" rx="3" fill="#10B981"/>
+    <text x="496" y="84" font-size="13" font-weight="700" fill="#111827">3. Credential Broker</text>
+    <text x="496" y="108" font-size="11" fill="#4B5563">AES-256-GCM envelope,</text>
+    <text x="496" y="125" font-size="11" fill="#4B5563">OAuth2 PKCE refresh,</text>
+    <text x="496" y="142" font-size="11" fill="#4B5563">&amp; secret redaction</text>
+
+    <path d="M 666 110 L 696 110" stroke="#2342FF" stroke-width="2"/>
+
+    <!-- Step 4 -->
+    <rect x="700" y="46" width="185" height="128" rx="14" fill="#FFFFFF" stroke="#D1D5DB"/>
+    <rect x="700" y="46" width="185" height="6" rx="3" fill="#F59E0B"/>
+    <text x="720" y="84" font-size="13" font-weight="700" fill="#111827">4. Guarded Runtime</text>
+    <text x="720" y="108" font-size="11" fill="#4B5563">SSRF-hardened fetch,</text>
+    <text x="720" y="125" font-size="11" fill="#4B5563">child-process Code</text>
+    <text x="720" y="142" font-size="11" fill="#4B5563">sandbox, &amp; retries</text>
+
+    <path d="M 890 110 L 920 110" stroke="#2342FF" stroke-width="2"/>
+
+    <!-- Step 5 -->
+    <rect x="924" y="46" width="148" height="128" rx="14" fill="#111827"/>
+    <text x="942" y="84" font-size="13" font-weight="700" fill="#FFFFFF">5. Live Output</text>
+    <text x="942" y="108" font-size="11" fill="#D1D5DB">SSE Canvas Stream</text>
+    <text x="942" y="125" font-size="11" fill="#D1D5DB">PostgreSQL RLS</text>
+    <text x="942" y="142" font-size="11" fill="#D1D5DB">&amp; Audit Logs</text>
+  </g>
+</svg>
