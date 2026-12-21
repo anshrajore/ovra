@@ -83,17 +83,25 @@ export function compileDeclarativeRequest(
     }
   }
 
+  const interpolateBase = (raw: string) =>
+    raw.replace(/\{\{\s*([^}]+)\s*\}\}/g, (_, key) => {
+      const cleanKey = key.trim();
+      if (params[cleanKey] !== undefined) return String(params[cleanKey]).replace(/[^a-zA-Z0-9.-]/g, "");
+      return String(evaluateExpression(`{{${cleanKey}}}`) ?? "");
+    });
+
   // Interpolate path placeholders like {{spreadsheetId}} or {{$parameter.id}}
-  let resolvedPath = pathOrUrl.replace(/\{\{\s*([^}]+)\s*\}\}/g, (_, key) => {
+  const resolvedPath = pathOrUrl.replace(/\{\{\s*([^}]+)\s*\}\}/g, (_, key) => {
     const cleanKey = key.trim();
     if (params[cleanKey] !== undefined) return encodeURIComponent(String(params[cleanKey]));
     return String(evaluateExpression(`{{${cleanKey}}}`) ?? "");
   });
 
+  const resolvedBaseURL = interpolateBase(baseURL);
   const fullUrl =
     resolvedPath.startsWith("http://") || resolvedPath.startsWith("https://")
       ? resolvedPath
-      : `${baseURL}${resolvedPath.startsWith("/") ? "" : "/"}${resolvedPath}`;
+      : `${resolvedBaseURL}${resolvedPath.startsWith("/") ? "" : "/"}${resolvedPath}`;
 
   const urlObj = new URL(fullUrl);
   for (const [k, v] of Object.entries(qs)) {
