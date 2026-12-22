@@ -3,6 +3,7 @@ import { v2NodeRegistry } from "@/lib/nodes/v2/registry";
 import { registerBuiltinNodesV2 } from "@/lib/nodes/v2/builtins";
 import { executeDeclarativeNode } from "@/lib/nodes/v2/declarative-compiler";
 import { resolvePinnedVersion } from "@/lib/nodes/v2/versioning";
+import { ExpressionEngine } from "@/lib/node-platform/expression-engine";
 import type { INodeExecutionContext, INodeExecutionData } from "@/lib/nodes/v2/types";
 import type { ExecutionEventPayload } from "@/lib/providers/realtime";
 
@@ -112,9 +113,33 @@ export async function executeDAGWorkflow(
 
   const queue: string[] = rootNodes.map((n) => n.id);
   const visited = new Set<string>();
+  const resolvedIncomingByTarget = new Map<string, Set<string>>();
   let hasFatalError = false;
   let hasHandledError = false;
   let seq = 0;
+
+  const resolveSourcePortIndex = (
+    sourceNodeId: string,
+    sourceHandle?: string
+  ): number => {
+    if (!sourceHandle || sourceHandle === "main" || sourceHandle === "true" || sourceHandle === "yes") {
+      return 0;
+    }
+    if (sourceHandle === "false" || sourceHandle === "no") {
+      return 1;
+    }
+    const srcNode = nodeMap.get(sourceNodeId);
+    const srcDef = srcNode ? v2NodeRegistry.get(srcNode.type) : undefined;
+    if (srcDef) {
+      const idx = srcDef.description.outputs.indexOf(sourceHandle);
+      if (idx >= 0) return idx;
+    }
+    const numeric = Number(sourceHandle);
+    if (Number.isInteger(numeric) && numeric >= 0) {
+      return numeric;
+    }
+    return 0;
+  };
 
   const emit = async (
     type: ExecutionEventPayload["type"],
@@ -180,8 +205,8 @@ export async function executeDAGWorkflow(
           inEdges.forEach((edge, edgeIdx) => {
             const srcOutputs = nodeOutputs.get(edge.source);
             if (!srcOutputs) return;
-            const srcPortIdx = edge.sourceHandle === "false" || edge.sourceHandle === "no" ? 1 : 0;
-            const items = srcOutputs[srcPortIdx] || srcOutputs[0] || [];
+            const srcPortIdx = resolveSourcePortIndex(edge.source, edge.sourceHandle);
+            const items = srcOutputs[srcPortIdx] || [];
             if (!inputPorts[edgeIdx]) inputPorts[edgeIdx] = [];
             inputPorts[edgeIdx].push(...items);
           });
@@ -214,10 +239,33 @@ export async function executeDAGWorkflow(
               mode: options.mode,
               signal: controller.signal,
               getInputData: (idx = 0) => inputPorts[idx] || [],
-              getNodeParameter: <T = unknown>(name: string, _itemIdx = 0, fallback?: T): T =>
-                ((node.config as Record<string, unknown>)?.[name] ?? fallback) as T,
+              getNodeParameter: <T = unknown>(name: string, itemIdx = 0, fallback?: T): T => {
+                const raw = (node.config as Record<string, unknown>)?.[name] ?? fallback;
+                if (typeof raw === "string" && raw.includes("{{")) {
+                  const prop = def.description.properties.find((p) => p.name === name);
+                  if (!prop?.noDataExpression) {
+                    return ctx.evaluateExpression(raw, itemIdx) as T;
+                  }
+                }
+                return raw as T;
+              },
               getCredentials: options.getCredentials || (async () => ({})),
-              evaluateExpression: (expr) => expr,
+              evaluateExpression: (expr, itemIdx = 0) => {
+                const flatInputs = inputPorts.flat();
+                const currentJson = flatInputs[itemIdx]?.json || {};
+                const nodeCtx: Record<string, { json?: Record<string, unknown> }> = {};
+                for (const [nId, outs] of nodeOutputs.entries()) {
+                  const nObj = nodeMap.get(nId);
+                  const firstJson = outs[0]?.[0]?.json;
+                  if (nObj?.label) nodeCtx[nObj.label] = { json: firstJson };
+                  nodeCtx[nId] = { json: firstJson };
+                }
+                return ExpressionEngine.evaluateExpression(expr, {
+                  $json: currentJson,
+                  $input: { all: () => flatInputs },
+                  $node: nodeCtx,
+                });
+              },
               httpRequest:
                 options.httpRequest ||
                 (async () => {
@@ -283,13 +331,31 @@ export async function executeDAGWorkflow(
         }
       }
 
-      // Enqueue downstream nodes whose active output port produced items
+      // Enqueue downstream nodes whose active output port produced items,
+      // respecting barrier synchronization on multi-input nodes (e.g. Merge).
       const outs = nodeOutputs.get(nodeId) || [[]];
       for (const edge of outgoingEdges.get(nodeId) || []) {
-        const portIdx = edge.sourceHandle === "false" || edge.sourceHandle === "no" ? 1 : 0;
+        const portIdx = resolveSourcePortIndex(nodeId, edge.sourceHandle);
         const portItems = outs[portIdx] || [];
+        const targetEdges = incomingEdges.get(edge.target) || [];
+
+        if (!resolvedIncomingByTarget.has(edge.target)) {
+          resolvedIncomingByTarget.set(edge.target, new Set());
+        }
+        resolvedIncomingByTarget.get(edge.target)!.add(edge.id || `${edge.source}->${edge.target}`);
+
+        const targetNode = nodeMap.get(edge.target);
+        const requiresBarrier =
+          targetEdges.length > 1 && targetNode?.type === "ovra.merge";
+        const allUpstreamResolved =
+          resolvedIncomingByTarget.get(edge.target)!.size >= targetEdges.length;
+
         if (portItems.length > 0 && !visited.has(edge.target)) {
-          queue.push(edge.target);
+          if (!requiresBarrier || allUpstreamResolved) {
+            if (!queue.includes(edge.target)) {
+              queue.push(edge.target);
+            }
+          }
         }
       }
     }
