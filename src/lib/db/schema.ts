@@ -657,3 +657,77 @@ export const usageRecords = pgTable(
   },
   (t) => [index("idx_usage_records_ws_period").on(t.workspaceId, t.periodStart)]
 );
+
+export const executionJobs = pgTable(
+  "execution_jobs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .references(() => workspaces.id, { onDelete: "cascade" })
+      .notNull(),
+    executionId: uuid("execution_id").notNull(),
+    workflowId: uuid("workflow_id")
+      .references(() => workflows.id, { onDelete: "cascade" })
+      .notNull(),
+    workflowVersion: integer("workflow_version").default(1).notNull(),
+    idempotencyKey: text("idempotency_key"),
+    mode: text("mode").default("manual").notNull(),
+    payload: jsonb("payload").default({}).notNull(),
+    status: text("status").default("QUEUED").notNull(), // 'QUEUED', 'CLAIMED', 'COMPLETED', 'DEAD_LETTER'
+    attempts: integer("attempts").default(0).notNull(),
+    maxAttempts: integer("max_attempts").default(3).notNull(),
+    workerId: text("worker_id"),
+    leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+    lastHeartbeatAt: timestamp("last_heartbeat_at", { withTimezone: true }),
+    availableAt: timestamp("available_at", { withTimezone: true }).defaultNow().notNull(),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("idx_exec_jobs_status_avail").on(t.status, t.availableAt),
+    index("idx_exec_jobs_ws").on(t.workspaceId),
+    uniqueIndex("uidx_exec_jobs_idempotency").on(t.workspaceId, t.idempotencyKey),
+  ]
+);
+
+export const executionIdempotencyKeys = pgTable(
+  "execution_idempotency_keys",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .references(() => workspaces.id, { onDelete: "cascade" })
+      .notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    nodeId: text("node_id").notNull(),
+    status: text("status").default("COMPLETED").notNull(),
+    resultPayload: jsonb("result_payload"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("uidx_exec_idem_ws_key_node").on(
+      t.workspaceId,
+      t.idempotencyKey,
+      t.nodeId
+    ),
+  ]
+);
+
+export const triggerPollCursors = pgTable(
+  "trigger_poll_cursors",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .references(() => workspaces.id, { onDelete: "cascade" })
+      .notNull(),
+    workflowId: uuid("workflow_id")
+      .references(() => workflows.id, { onDelete: "cascade" })
+      .notNull(),
+    nodeId: text("node_id").notNull(),
+    cursorState: jsonb("cursor_state").default({}).notNull(),
+    lastPolledAt: timestamp("last_polled_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("uidx_trigger_cursor_wf_node").on(t.workflowId, t.nodeId),
+  ]
+);

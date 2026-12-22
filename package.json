@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "security:check": "node scripts/security-check.mjs",
-    "security:secrets": "node scripts/secret-leak-agent.mjs"
+    "security:secrets": "node scripts/secret-leak-agent.mjs",
+    "worker": "node --experimental-strip-types scripts/worker.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
