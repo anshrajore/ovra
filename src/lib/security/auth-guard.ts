@@ -72,8 +72,9 @@ export async function requireSessionContext(
 
     const user = data.user;
     const userOrgId = (user.app_metadata?.org_id as string) || `org_${user.id.slice(0, 8)}`;
+    // Never fall back to client-supplied requestedWorkspaceId — prevents cross-tenant spoofing.
     const userWorkspaceId =
-      (user.app_metadata?.workspace_id as string) || options.requestedWorkspaceId || `ws_${user.id.slice(0, 8)}`;
+      (user.app_metadata?.workspace_id as string) || `ws_${user.id.slice(0, 8)}`;
     const role = ((user.app_metadata?.role as WorkspaceRole) || "owner") as WorkspaceRole;
 
     if (options.requestedWorkspaceId && options.requestedWorkspaceId !== userWorkspaceId) {

@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { testNodeExecution } from "@/lib/node-platform";
+import { requireSessionContext } from "@/lib/security/auth-guard";
 
 export async function POST(request: Request) {
+  const auth = await requireSessionContext(request, { minRole: "operator" });
+  if (!auth.ok) return auth.response;
+
   try {
     const body = await request.json();
     const { nodeType, config = {}, input = {} } = body;

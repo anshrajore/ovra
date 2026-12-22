@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { credentialBroker } from "@/lib/security/credential-broker";
+import { requireSessionContext } from "@/lib/security/auth-guard";
+import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -22,18 +24,28 @@ export async function GET(request: Request) {
     return NextResponse.redirect(`${origin}/credentials?oauth_error=corrupt_state_cookie`);
   }
 
+  const safeReturn = sanitizeRedirectPath(parsedCookie.returnTo, "/credentials");
+
+  const auth = await requireSessionContext(request, {
+    minRole: "admin",
+    requestedWorkspaceId: parsedCookie.workspaceId,
+  });
+  if (!auth.ok) {
+    return NextResponse.redirect(`${origin}/auth/login?next=${encodeURIComponent(safeReturn)}`);
+  }
+
   if (err) {
-    return NextResponse.redirect(`${origin}${parsedCookie.returnTo}?oauth_error=${encodeURIComponent(err)}`);
+    return NextResponse.redirect(`${origin}${safeReturn}?oauth_error=${encodeURIComponent(err)}`);
   }
 
   if (!code || !state || state !== parsedCookie.state) {
-    return NextResponse.redirect(`${origin}${parsedCookie.returnTo}?oauth_error=state_mismatch`);
+    return NextResponse.redirect(`${origin}${safeReturn}?oauth_error=state_mismatch`);
   }
 
   const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID || "";
   const clientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET || "";
   if (!clientId || !clientSecret) {
-    return NextResponse.redirect(`${origin}${parsedCookie.returnTo}?oauth_error=missing_oauth_client`);
+    return NextResponse.redirect(`${origin}${safeReturn}?oauth_error=missing_oauth_client`);
   }
 
   const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
@@ -50,7 +62,7 @@ export async function GET(request: Request) {
   });
 
   if (!tokenRes.ok) {
-    return NextResponse.redirect(`${origin}${parsedCookie.returnTo}?oauth_error=token_exchange_failed`);
+    return NextResponse.redirect(`${origin}${safeReturn}?oauth_error=token_exchange_failed`);
   }
 
   const tokens = (await tokenRes.json()) as {
@@ -61,7 +73,7 @@ export async function GET(request: Request) {
   };
 
   await credentialBroker.storeCredential({
-    workspaceId: parsedCookie.workspaceId,
+    workspaceId: auth.ctx.workspaceId,
     connectorId: "googleOAuth2Api",
     accountLabel: "Google Workspace OAuth2",
     authType: "oauth2",
@@ -73,7 +85,6 @@ export async function GET(request: Request) {
     },
   });
 
-  const safeReturn = parsedCookie.returnTo.startsWith("/") ? parsedCookie.returnTo : "/credentials";
   const res = NextResponse.redirect(`${origin}${safeReturn}?oauth_connected=google`);
   res.cookies.delete("ovra_google_oauth");
   return res;

@@ -1,6 +1,8 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { buildGoogleAuthorizeUrl, generatePkcePair } from "@/lib/security/google-oauth";
+import { requireSessionContext } from "@/lib/security/auth-guard";
+import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
 
 /**
  * Same-tab OAuth2 initiation (zero popups/new tabs).
@@ -8,8 +10,15 @@ import { buildGoogleAuthorizeUrl, generatePkcePair } from "@/lib/security/google
  */
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
-  const returnTo = searchParams.get("returnTo") || "/credentials";
-  const workspaceId = searchParams.get("workspaceId") || "ws_team_workspace";
+  const returnTo = sanitizeRedirectPath(searchParams.get("returnTo"), "/credentials");
+  const requestedWorkspaceId = searchParams.get("workspaceId") || undefined;
+
+  const auth = await requireSessionContext(request, {
+    minRole: "admin",
+    requestedWorkspaceId,
+  });
+  if (!auth.ok) return auth.response;
+  const workspaceId = auth.ctx.workspaceId;
 
   const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID;
   if (!clientId) {

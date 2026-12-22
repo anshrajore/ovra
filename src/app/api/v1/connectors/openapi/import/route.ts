@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { nodeRegistry, defineConnector, defineNode } from "@/lib/node-platform";
+import { requireSessionContext } from "@/lib/security/auth-guard";
 
 function isSafeUrl(rawUrl: string): boolean {
   try {
@@ -35,6 +36,9 @@ function isSafeUrl(rawUrl: string): boolean {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireSessionContext(request, { minRole: "editor" });
+  if (!auth.ok) return auth.response;
+
   try {
     const body = await request.json();
     let spec: any = null;
