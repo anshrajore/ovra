@@ -1,16 +1,11 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
 import { NextResponse } from "next/server";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const rawNext = searchParams.get("next");
-  // Validate redirect destination to prevent Open Redirect (CWE-601)
-  // Must start with exactly one '/' and not contain scheme or protocol-relative '//' or '/\'
-  const safeNext =
-    rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") && !rawNext.startsWith("/\\")
-      ? rawNext
-      : "/onboarding";
+  const safeNext = sanitizeRedirectPath(searchParams.get("next"), "/onboarding");
 
   if (code) {
     const supabase = await createSupabaseServerClient();

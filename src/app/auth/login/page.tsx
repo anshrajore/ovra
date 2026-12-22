@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
 import {
   ArrowRight,
   Lock,
@@ -14,8 +15,10 @@ import {
   Sparkles,
 } from "lucide-react";
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextPath = sanitizeRedirectPath(searchParams.get("next"), "/studio");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -45,7 +48,7 @@ export default function LoginPage() {
       localStorage.setItem("ovra_session_active", "true");
       setSuccessMsg("Signed in successfully. Redirecting to workspace...");
       setTimeout(() => {
-        router.push("/studio");
+        router.push(nextPath);
         router.refresh();
       }, 700);
     } catch (err: any) {
@@ -63,7 +66,7 @@ export default function LoginPage() {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${origin}/auth/callback?next=/studio`,
+          redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
         },
       });
       if (error) {
@@ -251,11 +254,11 @@ export default function LoginPage() {
 
           <div className="mt-6 pt-5 border-t border-gray-100 text-center">
             <Link
-              href="/studio"
+              href="/"
               className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-[#2342FF] transition-colors"
             >
               <Sparkles className="w-3.5 h-3.5 text-[#2342FF]" />
-              <span>Open Studio Canvas</span>
+              <span>Back to OVRA Home</span>
             </Link>
           </div>
         </div>
@@ -274,5 +277,19 @@ export default function LoginPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#FAF5EE] flex items-center justify-center">
+          <Loader2 className="w-6 h-6 animate-spin text-[#2342FF]" />
+        </div>
+      }
+    >
+      <LoginForm />
+    </Suspense>
   );
 }
