@@ -1,6 +1,12 @@
-import { and, eq, isNull } from "drizzle-orm";
+import crypto from "crypto";
+import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import { withTenantContext } from "@/lib/db";
-import { credentialConnections } from "@/lib/db/schema";
+import {
+  credentialConnections,
+  executionEvents,
+  executions,
+  nodeExecutions,
+} from "@/lib/db/schema";
 import { credentialBroker } from "@/lib/security/credential-broker";
 import { safeFetch } from "@/lib/runtime/http-transport";
 import { supabaseRealtimeProvider } from "@/lib/providers/supabase-realtime";
@@ -17,8 +23,65 @@ export function getServerV2ExecutionResult(executionId: string): ExecutionResult
   return serverExecutionResults.get(executionId);
 }
 
-export function getServerV2ExecutionWorkspace(executionId: string): string | undefined {
-  return executionWorkspaceMap.get(executionId);
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export async function getDurableExecutionOwner(
+  executionId: string,
+  workspaceId: string
+): Promise<{ found: boolean; authorized: boolean }> {
+  const memWs = executionWorkspaceMap.get(executionId);
+  if (memWs) {
+    return { found: true, authorized: memWs === workspaceId };
+  }
+  if (!UUID_RE.test(executionId)) {
+    return { found: false, authorized: false };
+  }
+  const rows = await withTenantContext(workspaceId, async (tx: any) => {
+    if (!tx) return [];
+    return await tx
+      .select({ id: executions.id, workspaceId: executions.workspaceId })
+      .from(executions)
+      .where(and(eq(executions.id, executionId as any), eq(executions.workspaceId, workspaceId as any)))
+      .limit(1);
+  });
+  return { found: rows.length > 0, authorized: rows.length > 0 };
+}
+
+export async function getDurableExecutionEvents(
+  executionId: string,
+  workspaceId: string,
+  since: number
+): Promise<ExecutionEventPayload[]> {
+  if (UUID_RE.test(executionId)) {
+    const rows = await withTenantContext(workspaceId, async (tx: any) => {
+      if (!tx) return [];
+      return await tx
+        .select()
+        .from(executionEvents)
+        .where(
+          and(
+            eq(executionEvents.executionId, executionId as any),
+            eq(executionEvents.workspaceId, workspaceId as any),
+            gt(executionEvents.sequenceNumber, since)
+          )
+        )
+        .orderBy(asc(executionEvents.sequenceNumber));
+    });
+    if (rows.length > 0) {
+      return rows.map((r: any) => ({
+        eventId: r.id,
+        sequenceNumber: r.sequenceNumber,
+        executionId,
+        workflowId: String(r.payload?.workflowId || ""),
+        type: r.eventType,
+        nodeId: r.payload?.nodeId,
+        timestamp: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt),
+        data: r.payload?.data,
+      }));
+    }
+  }
+  return supabaseRealtimeProvider.getEventsSince(executionId, since);
 }
 
 /**
@@ -51,7 +114,36 @@ export async function runServerV2Workflow(params: {
   serverExecutionResults.set(params.executionId, initial);
   executionWorkspaceMap.set(params.executionId, params.workspaceId);
 
+  const dbExecId = UUID_RE.test(params.executionId) ? params.executionId : crypto.randomUUID();
+  const dbWfId = UUID_RE.test(params.workflow.id) ? params.workflow.id : null;
+
+  if (dbWfId) {
+    await withTenantContext(params.workspaceId, params.userId, async (tx: any) => {
+      if (!tx) return;
+      await tx.insert(executions).values({
+        id: dbExecId as any,
+        workspaceId: params.workspaceId as any,
+        workflowId: dbWfId as any,
+        workflowName: params.workflow.name,
+        status: "RUNNING",
+        triggerType: params.mode || "manual",
+      }).onConflictDoNothing();
+    }).catch(() => {});
+  }
+
   const emit = async (evt: ExecutionEventPayload) => {
+    if (dbWfId) {
+      await withTenantContext(params.workspaceId, params.userId, async (tx: any) => {
+        if (!tx) return;
+        await tx.insert(executionEvents).values({
+          workspaceId: params.workspaceId as any,
+          executionId: dbExecId as any,
+          sequenceNumber: evt.sequenceNumber,
+          eventType: evt.type,
+          payload: { workflowId: evt.workflowId, nodeId: evt.nodeId, data: evt.data },
+        });
+      }).catch(() => {});
+    }
     await supabaseRealtimeProvider.emitEvent(evt);
   };
 
@@ -160,6 +252,42 @@ export async function runServerV2Workflow(params: {
     ),
   };
   serverExecutionResults.set(params.executionId, finalResult);
+
+  if (dbWfId) {
+    await withTenantContext(params.workspaceId, params.userId, async (tx: any) => {
+      if (!tx) return;
+      await tx
+        .update(executions)
+        .set({
+          status: mappedStatus,
+          finishedAt: new Date(finishedAt),
+          durationMs: dagResult.durationMs,
+          error: dagResult.error ?? null,
+        })
+        .where(
+          and(
+            eq(executions.id, dbExecId as any),
+            eq(executions.workspaceId, params.workspaceId as any)
+          )
+        );
+      for (const [nodeId, nr] of Object.entries(dagResult.nodeResults)) {
+        const wfNode = params.workflow.nodes.find((n) => n.id === nodeId);
+        await tx.insert(nodeExecutions).values({
+          workspaceId: params.workspaceId as any,
+          executionId: dbExecId as any,
+          nodeId,
+          nodeType: wfNode?.type || "unknown",
+          nodeLabel: wfNode?.label || nodeId,
+          status: nr.status,
+          outputPayload: { items: nr.outputs?.[0] || [] },
+          durationMs: nr.durationMs,
+          errorMessage: nr.error ?? null,
+          retryCount: Math.max(0, nr.attempts - 1),
+          finishedAt: new Date(finishedAt),
+        });
+      }
+    }).catch(() => {});
+  }
 
   await emit({
     eventId: `evt_${Date.now()}_done`,

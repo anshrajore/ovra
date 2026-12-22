@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { supabaseRealtimeProvider } from "@/lib/providers/supabase-realtime";
 import { requireSessionContext } from "@/lib/security/auth-guard";
-import { getServerV2ExecutionWorkspace } from "@/lib/engine/v2/run-server-workflow";
+import {
+  getDurableExecutionEvents,
+  getDurableExecutionOwner,
+} from "@/lib/engine/v2/run-server-workflow";
 
 export async function GET(
   request: Request,
@@ -18,8 +21,8 @@ export async function GET(
     });
     if (!auth.ok) return auth.response;
 
-    const ownerWorkspaceId = getServerV2ExecutionWorkspace(id);
-    if (ownerWorkspaceId && ownerWorkspaceId !== auth.ctx.workspaceId) {
+    const ownership = await getDurableExecutionOwner(id, auth.ctx.workspaceId);
+    if (ownership.found && !ownership.authorized) {
       return NextResponse.json(
         { success: false, error: "Forbidden: execution belongs to another workspace" },
         { status: 403 }
@@ -38,7 +41,7 @@ export async function GET(
       const encoder = new TextEncoder();
       const readable = new ReadableStream({
         async start(controller) {
-          const initialEvents = await supabaseRealtimeProvider.getEventsSince(id, since);
+          const initialEvents = await getDurableExecutionEvents(id, auth.ctx.workspaceId, since);
           for (const evt of initialEvents) {
             const payload = `id: ${evt.sequenceNumber}\nevent: ${evt.type}\ndata: ${JSON.stringify(evt)}\n\n`;
             controller.enqueue(encoder.encode(payload));
@@ -83,7 +86,7 @@ export async function GET(
       });
     }
 
-    const events = await supabaseRealtimeProvider.getEventsSince(id, since);
+    const events = await getDurableExecutionEvents(id, auth.ctx.workspaceId, since);
 
     return NextResponse.json({
       success: true,
