@@ -395,8 +395,13 @@ export const executions = pgTable(
       .notNull(),
     workflowName: text("workflow_name"),
     workflowVersionId: uuid("workflow_version_id"),
-    status: text("status").default("QUEUED").notNull(), // 'QUEUED', 'CLAIMED', 'RUNNING', 'SUCCESS', 'FAILED', 'CANCELED', 'OUTCOME_UNKNOWN'
+    status: text("status").default("QUEUED").notNull(), // 'CREATED', 'QUEUED', 'RUNNING', 'RETRYING', 'SUCCESS', 'FAILED', 'CANCELED', 'TIMED_OUT'
     triggerType: text("trigger_type").default("manual").notNull(),
+    executionMode: text("execution_mode").default("canvas_test").notNull(),
+    graphHash: text("graph_hash"),
+    workerId: text("worker_id"),
+    initiatedByUserId: text("initiated_by_user_id"),
+    queuedAt: timestamp("queued_at", { withTimezone: true }).defaultNow().notNull(),
     startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
     durationMs: integer("duration_ms"),
@@ -672,8 +677,9 @@ export const executionJobs = pgTable(
     workflowVersion: integer("workflow_version").default(1).notNull(),
     idempotencyKey: text("idempotency_key"),
     mode: text("mode").default("manual").notNull(),
+    priority: integer("priority").default(5).notNull(),
     payload: jsonb("payload").default({}).notNull(),
-    status: text("status").default("QUEUED").notNull(), // 'QUEUED', 'CLAIMED', 'COMPLETED', 'DEAD_LETTER'
+    status: text("status").default("QUEUED").notNull(), // 'QUEUED', 'CLAIMED', 'COMPLETED', 'DEAD_LETTER', 'CANCELED'
     attempts: integer("attempts").default(0).notNull(),
     maxAttempts: integer("max_attempts").default(3).notNull(),
     workerId: text("worker_id"),
@@ -730,4 +736,57 @@ export const triggerPollCursors = pgTable(
   (t) => [
     uniqueIndex("uidx_trigger_cursor_wf_node").on(t.workflowId, t.nodeId),
   ]
+);
+
+export const workerHeartbeats = pgTable("worker_heartbeats", {
+  workerId: text("worker_id").primaryKey(),
+  status: text("status").default("ACTIVE").notNull(),
+  concurrency: integer("concurrency").default(4).notNull(),
+  activeJobs: integer("active_jobs").default(0).notNull(),
+  processedCount: integer("processed_count").default(0).notNull(),
+  failedCount: integer("failed_count").default(0).notNull(),
+  lastHeartbeatAt: timestamp("last_heartbeat_at", { withTimezone: true }).defaultNow().notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const testRuns = pgTable(
+  "test_runs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .references(() => workspaces.id, { onDelete: "cascade" })
+      .notNull(),
+    executionId: text("execution_id").notNull(),
+    workflowId: text("workflow_id"),
+    workflowName: text("workflow_name").notNull(),
+    workflowVersion: integer("workflow_version").default(1).notNull(),
+    mode: text("mode").notNull(),
+    scenario: text("scenario").default("normal").notNull(),
+    status: text("status").notNull(),
+    passed: boolean("passed").default(false).notNull(),
+    durationMs: integer("duration_ms").default(0).notNull(),
+    assertions: jsonb("assertions").default([]).notNull(),
+    logs: jsonb("logs").default([]).notNull(),
+    resultSnapshot: jsonb("result_snapshot").default({}).notNull(),
+    createdByUserId: text("created_by_user_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("idx_test_runs_ws_created").on(t.workspaceId, t.createdAt)]
+);
+
+export const testCases = pgTable(
+  "test_cases",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .references(() => workspaces.id, { onDelete: "cascade" })
+      .notNull(),
+    workflowId: text("workflow_id").notNull(),
+    name: text("name").notNull(),
+    description: text("description"),
+    mockInput: jsonb("mock_input").default({}).notNull(),
+    assertions: jsonb("assertions").default([]).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("idx_test_cases_ws_wf").on(t.workspaceId, t.workflowId)]
 );

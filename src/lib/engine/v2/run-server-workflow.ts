@@ -18,9 +18,77 @@ import { executeDAGWorkflow } from "./dag-executor";
 
 const serverExecutionResults = new Map<string, ExecutionResult>();
 const executionWorkspaceMap = new Map<string, string>();
+const activeControllers = new Map<string, AbortController>();
 
 export function getServerV2ExecutionResult(executionId: string): ExecutionResult | undefined {
   return serverExecutionResults.get(executionId);
+}
+
+export function abortServerV2Execution(executionId: string, reason = "Canceled by user"): boolean {
+  const controller = activeControllers.get(executionId);
+  if (controller) {
+    controller.abort(new Error(reason));
+    return true;
+  }
+  return false;
+}
+
+export async function getDurableExecutionResult(
+  executionId: string,
+  workspaceId: string
+): Promise<ExecutionResult | null> {
+  const mem = serverExecutionResults.get(executionId);
+  if (mem) {
+    const owner = executionWorkspaceMap.get(executionId);
+    if (!owner || owner === workspaceId) return mem;
+    return null;
+  }
+  if (!UUID_RE.test(executionId)) return null;
+
+  return await withTenantContext(workspaceId, async (tx: any) => {
+    if (!tx) return null;
+    const rows = await tx
+      .select()
+      .from(executions)
+      .where(and(eq(executions.id, executionId as any), eq(executions.workspaceId, workspaceId as any)))
+      .limit(1);
+    if (!rows.length) return null;
+
+    const ex = rows[0];
+    const nodeRows = await tx
+      .select()
+      .from(nodeExecutions)
+      .where(
+        and(
+          eq(nodeExecutions.executionId, executionId as any),
+          eq(nodeExecutions.workspaceId, workspaceId as any)
+        )
+      )
+      .orderBy(asc(nodeExecutions.startedAt));
+
+    const nodeResults: Record<string, NodeExecutionState> = {};
+    for (const nr of nodeRows) {
+      nodeResults[nr.nodeId] = {
+        nodeId: nr.nodeId,
+        nodeType: nr.nodeType,
+        status: nr.status as NodeExecutionState["status"],
+        durationMs: nr.durationMs ?? undefined,
+        error: nr.errorMessage ?? undefined,
+        outputPayload: nr.outputPayload ?? undefined,
+      };
+    }
+
+    return {
+      executionId: ex.id,
+      workflowId: ex.workflowId,
+      status: ex.status as ExecutionResult["status"],
+      startedAt: ex.startedAt instanceof Date ? ex.startedAt.toISOString() : String(ex.startedAt),
+      finishedAt: ex.finishedAt instanceof Date ? ex.finishedAt.toISOString() : ex.finishedAt ?? undefined,
+      durationMs: ex.durationMs ?? undefined,
+      error: ex.error ?? undefined,
+      nodeResults,
+    };
+  });
 }
 
 const UUID_RE =
@@ -94,10 +162,38 @@ export async function runServerV2Workflow(params: {
   workspaceId: string;
   userId: string;
   mode?: "manual" | "trigger" | "webhook";
+  executionMode?: string;
+  graphHash?: string;
+  workerId?: string;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  httpRequestOverride?: (req: {
+    method?: string;
+    url: string;
+    headers?: Record<string, string>;
+    body?: unknown;
+  }) => Promise<{ statusCode: number; headers: Record<string, string>; body: unknown }>;
+  getCredentialsOverride?: (connectorName: string) => Promise<Record<string, string>>;
   triggerPayload?: Record<string, unknown>;
 }): Promise<ExecutionResult> {
   registerBuiltinNodesV2();
   const startedAt = new Date().toISOString();
+  const controller = new AbortController();
+  activeControllers.set(params.executionId, controller);
+
+  if (params.signal) {
+    if (params.signal.aborted) controller.abort(params.signal.reason);
+    else params.signal.addEventListener("abort", () => controller.abort(params.signal?.reason), { once: true });
+  }
+
+  let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
+  if (params.timeoutMs && params.timeoutMs > 0) {
+    timeoutHandle = setTimeout(() => {
+      timedOut = true;
+      controller.abort(new Error(`Execution timed out after ${params.timeoutMs}ms`));
+    }, params.timeoutMs);
+  }
 
   const initial: ExecutionResult = {
     executionId: params.executionId,
@@ -127,6 +223,10 @@ export async function runServerV2Workflow(params: {
         workflowName: params.workflow.name,
         status: "RUNNING",
         triggerType: params.mode || "manual",
+        executionMode: params.executionMode || "canvas_test",
+        graphHash: params.graphHash ?? null,
+        workerId: params.workerId || "local-worker",
+        initiatedByUserId: params.userId,
       }).onConflictDoNothing();
     }).catch(() => {});
   }
@@ -157,50 +257,53 @@ export async function runServerV2Workflow(params: {
     data: { mode: params.mode || "manual" },
   });
 
-  const dagResult = await executeDAGWorkflow(params.workflow, {
-    executionId: params.executionId,
-    mode: params.mode || "manual",
-    triggerItems: params.triggerPayload ? [{ json: params.triggerPayload }] : [{ json: {} }],
-    getCredentials: async (connectorName: string) => {
-      const rows = await withTenantContext(params.workspaceId, async (tx: any) => {
-        if (!tx) return [];
-        return await tx
-          .select({ id: credentialConnections.id })
-          .from(credentialConnections)
-          .where(
-            and(
-              eq(credentialConnections.workspaceId, params.workspaceId as any),
-              eq(credentialConnections.connectorId, connectorName),
-              isNull(credentialConnections.revokedAt)
+  let dagResult;
+  try {
+    dagResult = await executeDAGWorkflow(params.workflow, {
+      executionId: params.executionId,
+      mode: params.mode || "manual",
+      signal: controller.signal,
+      triggerItems: params.triggerPayload ? [{ json: params.triggerPayload }] : [{ json: {} }],
+      getCredentials: params.getCredentialsOverride ?? (async (connectorName: string) => {
+        const rows = await withTenantContext(params.workspaceId, async (tx: any) => {
+          if (!tx) return [];
+          return await tx
+            .select({ id: credentialConnections.id })
+            .from(credentialConnections)
+            .where(
+              and(
+                eq(credentialConnections.workspaceId, params.workspaceId as any),
+                eq(credentialConnections.connectorId, connectorName),
+                isNull(credentialConnections.revokedAt)
+              )
             )
-          )
-          .limit(1);
-      });
-      const credId = rows?.[0]?.id;
-      if (!credId) {
-        throw new Error(`No active ${connectorName} credential connected in this workspace.`);
-      }
-      const lease = await credentialBroker.acquireLease(credId, {
-        workspaceId: params.workspaceId,
-        connectorId: connectorName,
-        userId: params.userId,
-        executionId: params.executionId,
-      });
-      return lease.decryptedData;
-    },
-    httpRequest: async (req) => {
-      const res = await safeFetch(req.url, {
-        method: req.method,
-        headers: req.headers,
-        body: req.body !== undefined ? JSON.stringify(req.body) : undefined,
-        timeoutMs: 15000,
-      });
-      return {
-        statusCode: res.statusCode,
-        headers: res.headers,
-        body: res.data,
-      };
-    },
+            .limit(1);
+        });
+        const credId = rows?.[0]?.id;
+        if (!credId) {
+          throw new Error(`No active ${connectorName} credential connected in this workspace.`);
+        }
+        const lease = await credentialBroker.acquireLease(credId, {
+          workspaceId: params.workspaceId,
+          connectorId: connectorName,
+          userId: params.userId,
+          executionId: params.executionId,
+        });
+        return lease.decryptedData;
+      }),
+      httpRequest: params.httpRequestOverride ?? (async (req) => {
+        const res = await safeFetch(req.url, {
+          method: req.method,
+          headers: req.headers,
+          body: req.body !== undefined ? JSON.stringify(req.body) : undefined,
+          timeoutMs: 15000,
+        });
+        return {
+          statusCode: res.statusCode,
+          headers: res.headers,
+          body: res.data,
+        };
+      }),
     onEvent: async (evt) => {
       const current = serverExecutionResults.get(params.executionId);
       if (current && evt.nodeId) {
@@ -224,10 +327,19 @@ export async function runServerV2Workflow(params: {
       await emit(evt);
     },
   });
+  } finally {
+    if (timeoutHandle) clearTimeout(timeoutHandle);
+    activeControllers.delete(params.executionId);
+  }
 
   const finishedAt = new Date().toISOString();
-  const mappedStatus: ExecutionResult["status"] =
-    dagResult.status === "SUCCEEDED_WITH_ERRORS" ? "SUCCESS" : dagResult.status;
+  const mappedStatus: ExecutionResult["status"] = timedOut
+    ? ("TIMED_OUT" as ExecutionResult["status"])
+    : controller.signal.aborted
+    ? "CANCELED"
+    : dagResult.status === "SUCCEEDED_WITH_ERRORS"
+    ? "SUCCESS"
+    : dagResult.status;
 
   const finalResult: ExecutionResult = {
     executionId: params.executionId,
