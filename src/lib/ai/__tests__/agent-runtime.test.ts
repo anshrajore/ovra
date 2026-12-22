@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { inferProviderFromModel, invokeModelProvider, type TransportFn } from "../provider-router";
 import {
   runBoundedAgentLoop,
-  validateAiWorkflowPatch,
   workspaceAgentMemory,
 } from "../agent-runtime";
+import { validateAiWorkflowPatch } from "../patch-validator";
 
 describe("Phase 4 — Multi-Provider AI Router & Bounded Agent Runtime", () => {
   it("routes OpenAI, Anthropic, and Gemini models to their respective endpoints", async () => {
