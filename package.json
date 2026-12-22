@@ -20,7 +20,7 @@
     "@xyflow/react": "^12.3.6",
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
-    "drizzle-orm": "^0.38.2",
+    "drizzle-orm": "^0.45.2",
     "gsap": "^3.15.1",
     "lucide-react": "^0.468.0",
     "next": "^15.1.0",
@@ -28,7 +28,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tailwind-merge": "^2.5.5",
-    "zod": "^3.24.1"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
@@ -44,5 +44,11 @@
     "tailwindcss": "^3.4.17",
     "typescript": "^5.7.2",
     "vitest": "^5.1.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "postcss": ">=8.5.18",
+      "zod": ">=4.6.6"
+    }
   }
 }

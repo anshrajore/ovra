@@ -11,7 +11,9 @@ const CreateCredentialSchema = z.object({
   connectorId: z.string().min(1),
   accountLabel: z.string().min(1).max(120),
   authType: z.enum(["oauth2", "api_key", "bearer", "basic"]).default("api_key"),
-  secret: z.record(z.string()).refine((s) => Object.keys(s).length > 0, "Secret payload cannot be empty"),
+  secret: z
+    .record(z.string(), z.string())
+    .refine((s) => Object.keys(s).length > 0, "Secret payload cannot be empty"),
 });
 
 export async function GET(request: Request) {

@@ -16,9 +16,9 @@ const TestLabRunSchema = z.object({
   mode: z.enum(["single_node", "full_workflow"]),
   workspaceId: z.string().optional(),
   useLiveCredentials: z.boolean().default(false),
-  mockInput: z.record(z.unknown()).default({}),
+  mockInput: z.record(z.string(), z.unknown()).default({}),
   nodeType: z.string().optional(),
-  nodeConfig: z.record(z.unknown()).default({}),
+  nodeConfig: z.record(z.string(), z.unknown()).default({}),
   workflow: z.any().optional(),
 });
 

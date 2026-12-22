@@ -23,8 +23,8 @@ export class NodeDefinitionRegistry {
       const name = definition?.description?.name || "unknown";
       throw new NodeRegistrationError(
         name,
-        parsed.error.errors.map((e) => `${e.path.join(".")}: ${e.message}`).join("; "),
-        parsed.error.errors
+        parsed.error.issues.map((e) => `${e.path.join(".")}: ${e.message}`).join("; "),
+        parsed.error.issues
       );
     }
 

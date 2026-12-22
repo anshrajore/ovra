@@ -17,7 +17,7 @@ const StartExecutionSchema = z.object({
   workflowId: z.string().min(1),
   workspaceId: z.string().optional(),
   triggerType: z.enum(["manual", "webhook", "schedule"]).default("manual"),
-  payload: z.record(z.unknown()).optional(),
+  payload: z.record(z.string(), z.unknown()).optional(),
   workflow: z.any().optional(),
 });
 

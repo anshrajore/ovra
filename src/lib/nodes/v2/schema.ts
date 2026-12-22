@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 export const DisplayOptionsSchema = z.object({
-  show: z.record(z.array(z.union([z.string(), z.number(), z.boolean()]))).optional(),
-  hide: z.record(z.array(z.union([z.string(), z.number(), z.boolean()]))).optional(),
+  show: z.record(z.string(), z.array(z.union([z.string(), z.number(), z.boolean()]))).optional(),
+  hide: z.record(z.string(), z.array(z.union([z.string(), z.number(), z.boolean()]))).optional(),
   "@version": z.array(z.number().int().positive()).optional(),
   "@feature": z.array(z.string().min(1)).optional(),
 });
@@ -10,8 +10,8 @@ export const DisplayOptionsSchema = z.object({
 export const RoutingRequestSchema = z.object({
   method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]).optional(),
   url: z.string().optional(),
-  headers: z.record(z.string()).optional(),
-  qs: z.record(z.union([z.string(), z.number(), z.boolean()])).optional(),
+  headers: z.record(z.string(), z.string()).optional(),
+  qs: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
   body: z.unknown().optional(),
 });
 
@@ -71,7 +71,7 @@ export const NodeTypeDescriptionSchema = z.object({
   requestDefaults: z
     .object({
       baseURL: z.string().url().optional(),
-      headers: z.record(z.string()).optional(),
+      headers: z.record(z.string(), z.string()).optional(),
     })
     .optional(),
   inputs: z.array(z.string()),
