@@ -16,7 +16,7 @@ export interface ExecutionRequest {
 export interface ExecutionResult {
   executionId: string;
   workflowId: string;
-  status: "QUEUED" | "RUNNING" | "SUCCESS" | "FAILED" | "CANCELED";
+  status: "QUEUED" | "RUNNING" | "SUCCESS" | "FAILED" | "CANCELED" | "TIMED_OUT";
   startedAt: string;
   finishedAt?: string;
   durationMs?: number;
