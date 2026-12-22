@@ -174,8 +174,49 @@ export function WorkflowCanvas({
     setSelectedNodeId(node.id);
   }, []);
 
-  // Save workflow action
-  const handleSave = useCallback(() => {
+  // Save workflow action (persists to PostgreSQL via /api/v1/workflows + caches in appStore)
+  const persistWorkflowToServer = useCallback(
+    async (target: WorkflowDefinition): Promise<WorkflowDefinition> => {
+      try {
+        const res = await fetch("/api/v1/workflows", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: target.id,
+            workspaceId: target.workspaceId,
+            name: target.name,
+            description: target.description,
+            status: target.status,
+            version: target.version,
+            nodes: target.nodes,
+            edges: target.edges,
+          }),
+        });
+        const json = await res.json().catch(() => null);
+        if (res.ok && json?.data) {
+          const synced: WorkflowDefinition = {
+            ...target,
+            id: json.data.id || target.id,
+            version: json.data.version ?? target.version,
+            status: json.data.status || target.status,
+            lastSavedAt: "Saved to DB",
+          };
+          appStore.saveWorkflow(synced);
+          return synced;
+        }
+        if (!res.ok && res.status !== 401 && res.status !== 503) {
+          setExecutionError(json?.error || `Save failed (HTTP ${res.status})`);
+        }
+      } catch {
+        // Offline / unauthenticated local cache fallback
+      }
+      appStore.saveWorkflow(target);
+      return target;
+    },
+    []
+  );
+
+  const handleSave = useCallback(async () => {
     setSaveStatus("saving");
     const updated: WorkflowDefinition = {
       ...workflow,
@@ -196,12 +237,10 @@ export function WorkflowCanvas({
       lastSavedAt: "Just now",
     };
 
-    appStore.saveWorkflow(updated);
-    setTimeout(() => {
-      setWorkflow(updated);
-      setSaveStatus("saved");
-    }, 400);
-  }, [workflow, nodes, edges]);
+    const synced = await persistWorkflowToServer(updated);
+    setWorkflow(synced);
+    setSaveStatus("saved");
+  }, [workflow, nodes, edges, persistWorkflowToServer]);
 
   // Duplicate Selected Node
   const handleDuplicateNode = useCallback(
@@ -796,7 +835,7 @@ export function WorkflowCanvas({
       try {
         const parsed = JSON.parse(evt.target?.result as string);
         if (parsed.nodes && Array.isArray(parsed.nodes)) {
-          handleApplyWorkflow({
+          const imported: WorkflowDefinition = {
             id: `wf_${Date.now()}`,
             name: parsed.name ? `${parsed.name} (Imported)` : "Imported Automation",
             description: parsed.description || "Imported workflow",
@@ -806,7 +845,9 @@ export function WorkflowCanvas({
             nodes: parsed.nodes,
             edges: parsed.edges || [],
             lastSavedAt: "Imported just now",
-          });
+          };
+          handleApplyWorkflow(imported);
+          void persistWorkflowToServer(imported).then((synced) => setWorkflow(synced));
         } else {
           alert("Invalid OVRA workflow format. File must contain a 'nodes' array.");
         }
