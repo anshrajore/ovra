@@ -1,4 +1,12 @@
 import type { INodeExecutionContext, INodeExecutionData, NodeDefinition } from "../types";
+import { inferProviderFromModel, type AIProviderId } from "@/lib/ai/provider-router";
+import { runBoundedAgentLoop } from "@/lib/ai/agent-runtime";
+
+const ENV_KEY_BY_PROVIDER: Record<AIProviderId, string> = {
+  openai: "OPENAI_API_KEY",
+  anthropic: "ANTHROPIC_API_KEY",
+  gemini: "GEMINI_API_KEY",
+};
 
 export const aiAgentNodeV2: NodeDefinition = {
   description: {
@@ -24,6 +32,7 @@ export const aiAgentNodeV2: NodeDefinition = {
           { name: "Gemini 2.5 Flash", value: "gemini-2.5-flash" },
           { name: "Gemini 2.5 Pro", value: "gemini-2.5-pro" },
           { name: "GPT-4o Mini", value: "gpt-4o-mini" },
+          { name: "Claude 3.5 Sonnet", value: "claude-3-5-sonnet-latest" },
         ],
       },
       {
@@ -72,7 +81,9 @@ export const aiAgentNodeV2: NodeDefinition = {
       const tokenBudget = Math.min(32768, Math.max(128, Number(ctx.getNodeParameter("tokenBudget", i, 4096))));
       const memoryWindow = Math.max(0, Number(ctx.getNodeParameter("memoryWindow", i, 10)));
 
-      let apiKey = process.env.GEMINI_API_KEY || "";
+      const provider = inferProviderFromModel(model);
+      const envKeyName = ENV_KEY_BY_PROVIDER[provider];
+      let apiKey = process.env[envKeyName] || "";
       try {
         const cred = await ctx.getCredentials("aiProviderApi");
         if (cred.apiKey) apiKey = cred.apiKey;
@@ -82,39 +93,59 @@ export const aiAgentNodeV2: NodeDefinition = {
 
       if (!apiKey) {
         throw new Error(
-          "AI Agent requires an aiProviderApi credential or GEMINI_API_KEY environment variable."
+          `AI Agent (${provider}) requires an aiProviderApi credential or ${envKeyName} environment variable.`
         );
       }
 
-      const res = await ctx.httpRequest({
-        method: "POST",
-        url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        headers: { "Content-Type": "application/json" },
-        body: {
-          systemInstruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: {
-            maxOutputTokens: Math.min(2048, tokenBudget),
-          },
+      const workspaceId =
+        typeof (ctx as { workspaceId?: unknown }).workspaceId === "string"
+          ? ((ctx as { workspaceId?: string }).workspaceId as string)
+          : "default-workspace";
+      const sessionId =
+        typeof (ctx as { executionId?: unknown }).executionId === "string"
+          ? ((ctx as { executionId?: string }).executionId as string)
+          : "default-session";
+
+      const result = await runBoundedAgentLoop({
+        workspaceId,
+        sessionId: memoryWindow > 0 ? sessionId : `${sessionId}-ephemeral-${i}`,
+        provider,
+        model,
+        apiKey,
+        systemPrompt,
+        userPrompt: prompt,
+        maxIterations,
+        tokenBudget,
+        transport: async (req) => {
+          const res = await ctx.httpRequest({
+            method: req.method,
+            url: req.url,
+            headers: req.headers,
+            body: req.body,
+          });
+          return {
+            statusCode: res.statusCode,
+            body: res.body,
+          };
         },
       });
 
-      const body = res.body as any;
-      const text = body?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-      const totalTokens = body?.usageMetadata?.totalTokenCount || 0;
-
-      if (totalTokens > tokenBudget) {
-        throw new Error(`AI Agent token budget exceeded (${totalTokens} > ${tokenBudget})`);
+      if (result.status === "BUDGET_EXHAUSTED") {
+        throw new Error(`AI Agent token budget exceeded (${result.tokensUsed} > ${tokenBudget})`);
       }
 
       out.push({
         json: {
-          output: text,
-          model,
-          iterationsUsed: 1,
+          output: result.outputText,
+          status: result.status,
+          provider: result.provider,
+          model: result.model,
+          iterationsUsed: result.iterationsUsed,
           maxIterations,
           memoryWindow,
-          tokensUsed: totalTokens,
+          tokensUsed: result.tokensUsed,
+          toolTrace: result.toolTrace,
+          ...(result.pendingApprovalTool ? { pendingApprovalTool: result.pendingApprovalTool } : {}),
         },
         pairedItem: { item: i },
       });
