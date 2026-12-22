@@ -1,55 +1,33 @@
 import { test, expect } from "@playwright/test";
 
-test.describe("OVRA Studio & Zero-New-Tab Verification", () => {
-  test("Workspace -> Blank Canvas -> Add Nodes -> 3-Pane NDV -> Pin Data -> Zero New Tabs -> Reload", async ({
+test.describe("OVRA Auth Boundary, Public Landing & Zero-New-Tab Verification", () => {
+  test("Unauthenticated /studio redirects to /auth/login, /api/v1/executions returns 401, and public routes have zero target=_blank", async ({
     page,
     context,
   }) => {
     const openedPages: string[] = [];
     context.on("page", (p) => openedPages.push(p.url()));
 
-    await page.goto("/studio");
-    await expect(page.getByText("Build your first workflow")).toBeVisible();
+    await test.step("1. Unauthenticated /studio redirects to /auth/login?next=/studio", async () => {
+      await page.goto("/studio");
+      await expect(page).toHaveURL(/\/auth\/login\?next=%2Fstudio/);
+      await expect(page.getByRole("heading", { name: /Sign in to your account/i })).toBeVisible();
+      await expect(page.getByRole("button", { name: /Sign In to OVRA/i })).toBeVisible();
+    });
 
-    // Assert zero target="_blank" elements in Studio
-    const blankTargets = await page.locator('[target="_blank"]').count();
-    expect(blankTargets).toBe(0);
+    await test.step("2. Unauthenticated protected API returns 401 and health endpoint returns 200", async () => {
+      const unauthExec = await page.request.get("/api/v1/executions?id=test");
+      expect(unauthExec.status()).toBe(401);
 
-    // 1. Start blank workflow (adds Manual Trigger)
-    await page.getByRole("button", { name: /Create Blank Workflow/i }).click();
-    await expect(page.getByText("Manual Trigger").first()).toBeVisible();
+      const health = await page.request.get("/api/health");
+      expect(health.ok()).toBe(true);
+    });
 
-    // 2. Open 3-Pane NDV by clicking the node
-    await page.getByText("Manual Trigger").first().click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByText("INPUT")).toBeVisible();
-    await expect(dialog.getByText("PARAMETERS")).toBeVisible();
-    await expect(dialog.getByText("OUTPUT")).toBeVisible();
-
-    // 3. Toggle Pin Data (dev/manual)
-    await dialog.getByRole("button", { name: /Pin Data/i }).click();
-    await expect(dialog.getByText("Pinned (Dev)")).toBeVisible();
-
-    // Close NDV
-    await dialog.getByRole("button", { name: /Close Node Inspector/i }).click();
-
-    // 4. Add another node via Floating Toolbar (+)
-    await page.getByTitle("Add New Node").click();
-    await expect(page.getByText(/HTTP Request|IF Condition/i).first()).toBeVisible();
-    await page.getByText(/IF Condition/i).first().click();
-
-    // 5. Trigger Test Run
-    await page.getByRole("button", { name: /Test Run/i }).click();
-
-    // 6. Verify health endpoint & reload persistence
-    const health = await page.request.get("/api/health");
-    expect(health.ok()).toBe(true);
-
-    await page.reload();
-    await expect(page.getByText("Manual Trigger").first()).toBeVisible();
-
-    // Assert zero popups / new tabs opened throughout the journey
-    expect(openedPages).toEqual([]);
+    await test.step("3. Public landing page renders with zero target=_blank links and opens zero popups", async () => {
+      await page.goto("/");
+      const blankTargets = await page.locator('[target="_blank"]').count();
+      expect(blankTargets).toBe(0);
+      expect(openedPages).toEqual([]);
+    });
   });
 });

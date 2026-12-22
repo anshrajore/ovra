@@ -41,16 +41,37 @@ export async function GET(
       const encoder = new TextEncoder();
       const readable = new ReadableStream({
         async start(controller) {
-          const initialEvents = await getDurableExecutionEvents(id, auth.ctx.workspaceId, since);
+          let lastSentSeq = Number.isFinite(since) ? since : 0;
+          const initialEvents = await getDurableExecutionEvents(id, auth.ctx.workspaceId, lastSentSeq);
           for (const evt of initialEvents) {
+            if (evt.sequenceNumber <= lastSentSeq) continue;
+            lastSentSeq = evt.sequenceNumber;
             const payload = `id: ${evt.sequenceNumber}\nevent: ${evt.type}\ndata: ${JSON.stringify(evt)}\n\n`;
             controller.enqueue(encoder.encode(payload));
           }
 
+          const TERMINAL_EVENTS = new Set([
+            "execution.completed",
+            "execution.failed",
+            "execution.canceled",
+            "execution.timed_out",
+          ]);
+
           const unsubscribe = supabaseRealtimeProvider.subscribe(id, (evt) => {
             try {
+              if (evt.sequenceNumber <= lastSentSeq) return;
+              lastSentSeq = evt.sequenceNumber;
               const payload = `id: ${evt.sequenceNumber}\nevent: ${evt.type}\ndata: ${JSON.stringify(evt)}\n\n`;
               controller.enqueue(encoder.encode(payload));
+              if (TERMINAL_EVENTS.has(evt.type)) {
+                clearInterval(heartbeat);
+                unsubscribe();
+                try {
+                  controller.close();
+                } catch {
+                  // already closed
+                }
+              }
             } catch {
               // Ignore closed stream backpressure
             }

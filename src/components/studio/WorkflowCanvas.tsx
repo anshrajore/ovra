@@ -27,7 +27,7 @@ import { OpenAPIImportModal } from "./OpenAPIImportModal";
 import { CanvasHeader } from "./CanvasHeader";
 import { BlankCanvasState } from "./BlankCanvasState";
 import { WorkflowDefinition, WorkflowNodeData } from "@/lib/types/workflow";
-import { defaultExecutionProvider } from "@/lib/simulator/engine";
+import type { ExecutionResult } from "@/lib/providers/execution";
 import { testNodeExecution } from "@/lib/node-platform";
 import { appStore } from "@/lib/store/app-store";
 
@@ -598,6 +598,7 @@ export function WorkflowCanvas({
           workflowId: workflow.id,
           workspaceId: workflow.workspaceId,
           triggerType: "manual",
+          executionMode: "canvas_test",
           workflow,
         }),
       });
@@ -615,7 +616,7 @@ export function WorkflowCanvas({
       }
 
       executionId = serverExecId;
-      const execResult: Awaited<ReturnType<typeof defaultExecutionProvider.executeWorkflowGraph>> =
+      const execResult: ExecutionResult =
         await new Promise((resolve) => {
           const es = new EventSource(
             `/api/v1/executions/${encodeURIComponent(serverExecId)}/events?stream=true&workspaceId=${encodeURIComponent(workflow.workspaceId || "")}`
@@ -657,6 +658,8 @@ export function WorkflowCanvas({
           });
           es.addEventListener("execution.completed", () => void finish());
           es.addEventListener("execution.failed", () => void finish());
+          es.addEventListener("execution.canceled", () => void finish());
+          es.addEventListener("execution.timed_out", () => void finish());
           es.onerror = () => void finish();
         });
 
