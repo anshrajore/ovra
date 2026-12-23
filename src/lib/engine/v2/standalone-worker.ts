@@ -1,8 +1,45 @@
-import { and, eq } from "drizzle-orm";
-import { withTenantContext } from "@/lib/db";
-import { workflows, workflowVersions } from "@/lib/db/schema";
+import { and, eq, sql } from "drizzle-orm";
+import { db, withTenantContext } from "@/lib/db";
+import { workerHeartbeats, workflows, workflowVersions } from "@/lib/db/schema";
 import { durableQueue } from "./durable-queue";
 import { runServerV2Workflow } from "./run-server-workflow";
+
+export async function registerWorkerHeartbeat(params: {
+  workerId: string;
+  status: "ACTIVE" | "DRAINING" | "OFFLINE";
+  concurrency: number;
+  activeJobs: number;
+  processedDelta?: number;
+  failedDelta?: number;
+}): Promise<void> {
+  if (!db) return;
+  try {
+    await db
+      .insert(workerHeartbeats)
+      .values({
+        workerId: params.workerId,
+        status: params.status,
+        concurrency: params.concurrency,
+        activeJobs: params.activeJobs,
+        processedCount: params.processedDelta ?? 0,
+        failedCount: params.failedDelta ?? 0,
+        lastHeartbeatAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: workerHeartbeats.workerId,
+        set: {
+          status: params.status,
+          concurrency: params.concurrency,
+          activeJobs: params.activeJobs,
+          processedCount: sql`${workerHeartbeats.processedCount} + ${params.processedDelta ?? 0}`,
+          failedCount: sql`${workerHeartbeats.failedCount} + ${params.failedDelta ?? 0}`,
+          lastHeartbeatAt: new Date(),
+        },
+      });
+  } catch {
+    // Non-fatal if DB unavailable in unit tests
+  }
+}
 
 /**
  * Standalone worker tick: reclaims expired worker leases, claims the next queued job,
@@ -68,6 +105,8 @@ export async function processNextDurableJob(workerId: string): Promise<boolean> 
       workspaceId: job.workspaceId,
       userId: "system_worker",
       mode: job.mode,
+      executionMode: job.mode === "webhook" ? "webhook" : job.mode === "trigger" ? "scheduled" : "published",
+      workerId,
       triggerPayload: job.payload,
     });
 
@@ -79,4 +118,74 @@ export async function processNextDurableJob(workerId: string): Promise<boolean> 
   }
 
   return true;
+}
+
+/**
+ * Starts a bounded concurrent worker pool with heartbeat registration and graceful shutdown.
+ */
+export function startWorkerPool(options: {
+  workerId: string;
+  concurrency?: number;
+  pollIntervalMs?: number;
+}) {
+  const concurrency = Math.max(1, Math.min(32, options.concurrency ?? 4));
+  const pollIntervalMs = Math.max(100, options.pollIntervalMs ?? 1500);
+  let stopping = false;
+  let activeJobs = 0;
+
+  const heartbeatInterval = setInterval(() => {
+    void registerWorkerHeartbeat({
+      workerId: options.workerId,
+      status: stopping ? "DRAINING" : "ACTIVE",
+      concurrency,
+      activeJobs,
+    });
+  }, 10_000);
+
+  void registerWorkerHeartbeat({
+    workerId: options.workerId,
+    status: "ACTIVE",
+    concurrency,
+    activeJobs: 0,
+  });
+
+  const runSlot = async (slotIndex: number) => {
+    const slotWorkerId = `${options.workerId}#${slotIndex}`;
+    while (!stopping) {
+      activeJobs += 1;
+      let worked = false;
+      try {
+        worked = await processNextDurableJob(slotWorkerId);
+      } catch (err) {
+        console.error(`[OVRA Worker ${slotWorkerId}] Tick error:`, err);
+      } finally {
+        activeJobs = Math.max(0, activeJobs - 1);
+      }
+      if (!worked && !stopping) {
+        await new Promise((r) => setTimeout(r, pollIntervalMs));
+      }
+    }
+  };
+
+  const slotsPromise = Promise.all(Array.from({ length: concurrency }, (_, i) => runSlot(i)));
+
+  return {
+    stop: async () => {
+      stopping = true;
+      clearInterval(heartbeatInterval);
+      await registerWorkerHeartbeat({
+        workerId: options.workerId,
+        status: "DRAINING",
+        concurrency,
+        activeJobs,
+      });
+      await slotsPromise;
+      await registerWorkerHeartbeat({
+        workerId: options.workerId,
+        status: "OFFLINE",
+        concurrency,
+        activeJobs: 0,
+      });
+    },
+  };
 }
