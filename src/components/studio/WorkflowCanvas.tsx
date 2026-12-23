@@ -60,6 +60,14 @@ export function WorkflowCanvas({
   const [isNodeLibraryOpen, setIsNodeLibraryOpen] = useState(false);
   const [isOpenOpenAPIModal, setIsOpenOpenAPIModal] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
+  const [executionMeta, setExecutionMeta] = useState<{
+    executionId: string;
+    executionMode: string;
+    graphHash?: string;
+    status: string;
+    workflowVersion?: number;
+    durationMs?: number;
+  } | null>(null);
   const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "unsaved">("saved");
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -515,9 +523,23 @@ export function WorkflowCanvas({
     setEdges,
   ]);
 
+  const handleCancelExecution = async () => {
+    if (!executionMeta?.executionId) return;
+    try {
+      await fetch(
+        `/api/v1/executions?id=${encodeURIComponent(executionMeta.executionId)}&workspaceId=${encodeURIComponent(workflow.workspaceId || "")}`,
+        { method: "DELETE" }
+      );
+      setExecutionMeta((prev) => (prev ? { ...prev, status: "CANCELED" } : null));
+    } catch {
+      // ignore cancel network error
+    }
+  };
+
   // Server-backed Real-Time Execution (no silent simulator fallback)
-  const handleTestRun = async () => {
+  const handleTestRun = async (modeOverride?: "canvas_test" | "published") => {
     if (isRunning) return;
+    const executionMode = modeOverride || "canvas_test";
     setExecutionError(null);
     setIsRunning(true);
     onExecutionStateChange?.(true);
@@ -598,8 +620,8 @@ export function WorkflowCanvas({
           workflowId: workflow.id,
           workspaceId: workflow.workspaceId,
           triggerType: "manual",
-          executionMode: "canvas_test",
-          workflow,
+          executionMode,
+          ...(executionMode === "canvas_test" ? { workflow } : {}),
         }),
       });
 
@@ -616,6 +638,13 @@ export function WorkflowCanvas({
       }
 
       executionId = serverExecId;
+      setExecutionMeta({
+        executionId: serverExecId,
+        executionMode: startJson?.data?.executionMode || executionMode,
+        graphHash: startJson?.data?.graphHash,
+        workflowVersion: startJson?.data?.workflowVersion,
+        status: startJson?.data?.status || "RUNNING",
+      });
       const execResult: ExecutionResult =
         await new Promise((resolve) => {
           const es = new EventSource(
@@ -665,6 +694,15 @@ export function WorkflowCanvas({
 
       // Record truthful execution in app store
       const execDuration = Date.now() - execStartTime;
+      setExecutionMeta((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: execResult.status || "FAILED",
+              durationMs: execResult.durationMs ?? execDuration,
+            }
+          : null
+      );
       const isOverallSuccess = execResult.status === "SUCCESS";
       const hasFailed = execResult.status === "FAILED";
 
@@ -923,7 +961,7 @@ export function WorkflowCanvas({
           setWorkflow(updated);
           appStore.saveWorkflow(updated);
         }}
-        onTestRun={handleTestRun}
+        onTestRun={() => void handleTestRun("canvas_test")}
         onOpenCode={() => setIsCodeModalOpen(true)}
         onOpenAIStudio={onOpenAIStudio}
         onDuplicateWorkflow={handleDuplicateWorkflow}
@@ -956,6 +994,44 @@ export function WorkflowCanvas({
             >
               Dismiss
             </button>
+          </div>
+        )}
+
+        {executionMeta && (
+          <div className="absolute bottom-4 left-4 z-30 bg-white/95 backdrop-blur border border-gray-200 rounded-xl px-3.5 py-2 shadow-md flex items-center gap-3 text-[11px] font-mono text-gray-700">
+            <span
+              className={`px-2 py-0.5 rounded-full font-bold ${
+                executionMeta.status === "SUCCESS"
+                  ? "bg-emerald-50 text-emerald-700"
+                  : executionMeta.status === "RUNNING" || executionMeta.status === "QUEUED"
+                  ? "bg-blue-50 text-blue-700"
+                  : "bg-red-50 text-red-700"
+              }`}
+            >
+              {executionMeta.status}
+            </span>
+            <span>mode:{executionMeta.executionMode}</span>
+            {executionMeta.graphHash && <span>hash:{executionMeta.graphHash}</span>}
+            <span>id:{executionMeta.executionId.slice(0, 8)}</span>
+            {typeof executionMeta.durationMs === "number" && <span>{executionMeta.durationMs}ms</span>}
+            {isRunning && (
+              <button
+                type="button"
+                onClick={handleCancelExecution}
+                className="px-2 py-0.5 rounded bg-red-600 text-white font-sans font-semibold hover:bg-red-700"
+              >
+                Cancel
+              </button>
+            )}
+            {workflow.status === "active" && !isRunning && (
+              <button
+                type="button"
+                onClick={() => void handleTestRun("published")}
+                className="px-2 py-0.5 rounded bg-[#2342FF] text-white font-sans font-semibold hover:bg-[#1A35DB]"
+              >
+                Run Published
+              </button>
+            )}
           </div>
         )}
 
