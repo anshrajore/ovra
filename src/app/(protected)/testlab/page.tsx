@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   FlaskConical,
@@ -13,9 +13,11 @@ import {
   AlertTriangle,
   History,
   Terminal,
+  Sparkles,
 } from "lucide-react";
 import { useAppStore } from "@/lib/store/use-app-store";
 import { BUILTIN_NODE_CATALOG_V2 } from "@/lib/nodes/v2/builtins/catalog";
+import { TESTLAB_SAMPLE_WORKFLOWS } from "@/lib/testlab/samples";
 
 interface TestLabRunResponse {
   success: boolean;
@@ -57,7 +59,8 @@ export default function TestLabPage() {
   const workflows = store.getWorkflows();
 
   const [testMode, setTestMode] = useState<"full_workflow" | "single_node">("single_node");
-  const [selectedWorkflowId, setSelectedWorkflowId] = useState<string>("");
+  const [selectedWorkflowId, setSelectedWorkflowId] = useState<string>(TESTLAB_SAMPLE_WORKFLOWS[0]?.id || "");
+  const [scenario, setScenario] = useState<string>("normal");
   const [selectedNodeType, setSelectedNodeType] = useState<string>(
     BUILTIN_NODE_CATALOG_V2[0]?.name || "ovra.editFields"
   );
@@ -67,12 +70,40 @@ export default function TestLabPage() {
 
   const [isRunning, setIsRunning] = useState(false);
   const [response, setResponse] = useState<TestLabRunResponse | null>(null);
+  const [aiAnalysis, setAiAnalysis] = useState<any>(null);
   const [clientError, setClientError] = useState<string | null>(null);
   const [history, setHistory] = useState<Array<{ id: string; label: string; status: string; durationMs: number; ranAt: string }>>([]);
 
+  useEffect(() => {
+    void fetch(`/api/v1/testlab/run?workspaceId=${encodeURIComponent(activeWorkspace.id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (Array.isArray(json?.data?.history)) {
+          setHistory(
+            json.data.history.map((h: any) => ({
+              id: h.executionId || h.id,
+              label: `${h.workflowName} (${h.scenario || "normal"})`,
+              status: h.status,
+              durationMs: h.durationMs || 0,
+              ranAt: new Date(h.createdAt).toLocaleTimeString(),
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+  }, [activeWorkspace.id]);
+
+  const allWorkflowChoices = useMemo(
+    () => [
+      ...workflows,
+      ...TESTLAB_SAMPLE_WORKFLOWS.map((s) => ({ ...s.workflow, name: `[Sample] ${s.name}` })),
+    ],
+    [workflows]
+  );
+
   const activeWorkflow = useMemo(
-    () => workflows.find((w) => w.id === selectedWorkflowId) || workflows[0] || null,
-    [workflows, selectedWorkflowId]
+    () => allWorkflowChoices.find((w) => w.id === selectedWorkflowId) || allWorkflowChoices[0] || null,
+    [allWorkflowChoices, selectedWorkflowId]
   );
 
   const handleRunTest = async () => {
@@ -98,12 +129,14 @@ export default function TestLabPage() {
     }
 
     setIsRunning(true);
+    setAiAnalysis(null);
     try {
       const res = await fetch("/api/v1/testlab/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode: testMode,
+          scenario,
           workspaceId: activeWorkspace.id,
           useLiveCredentials,
           mockInput,
@@ -139,8 +172,26 @@ export default function TestLabPage() {
     }
   };
 
+  const handleAnalyzeFailure = async () => {
+    if (!response?.result) return;
+    const res = await fetch("/api/v1/ai/analyze-failure", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        workspaceId: activeWorkspace.id,
+        result: {
+          ...response.result,
+          startedAt: new Date().toISOString(),
+        },
+      }),
+    });
+    const json = await res.json().catch(() => null);
+    if (json?.data) setAiAnalysis(json.data);
+  };
+
   const handleReset = () => {
     setResponse(null);
+    setAiAnalysis(null);
     setClientError(null);
   };
 
@@ -268,29 +319,41 @@ export default function TestLabPage() {
             ) : (
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Select Workspace Workflow
+                  Select Workspace or Sample Workflow
                 </label>
-                {workflows.length === 0 ? (
-                  <p className="text-xs text-gray-500 py-2">
-                    No workflows in this workspace yet. Create one in{" "}
-                    <Link href="/studio" className="text-[#2342FF] underline">
-                      Canvas
-                    </Link>
-                    .
-                  </p>
-                ) : (
+                <select
+                  value={activeWorkflow?.id || ""}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setSelectedWorkflowId(id);
+                    const sample = TESTLAB_SAMPLE_WORKFLOWS.find((s) => s.id === id);
+                    if (sample) setMockInputText(JSON.stringify(sample.mockInput, null, 2));
+                  }}
+                  className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-900 outline-none focus:border-[#2342FF]"
+                >
+                  {allWorkflowChoices.map((wf) => (
+                    <option key={wf.id} value={wf.id}>
+                      {wf.name} ({wf.nodes.length} nodes)
+                    </option>
+                  ))}
+                </select>
+                <div className="mt-3">
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Fault Injection Scenario
+                  </label>
                   <select
-                    value={activeWorkflow?.id || ""}
-                    onChange={(e) => setSelectedWorkflowId(e.target.value)}
+                    value={scenario}
+                    onChange={(e) => setScenario(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-900 outline-none focus:border-[#2342FF]"
                   >
-                    {workflows.map((wf) => (
-                      <option key={wf.id} value={wf.id}>
-                        {wf.name} ({wf.nodes.length} nodes)
-                      </option>
-                    ))}
+                    <option value="normal">Normal Execution (Dry-Run)</option>
+                    <option value="rate_limit_429">HTTP 429 Rate Limit</option>
+                    <option value="timeout">Execution Timeout &amp; AbortSignal</option>
+                    <option value="large_payload">Large Payload (&gt;64 KiB)</option>
+                    <option value="network_failure">Network Failure (ECONNREFUSED)</option>
+                    <option value="cancellation">Mid-Run Cancellation</option>
                   </select>
-                )}
+                </div>
               </div>
             )}
 
@@ -361,11 +424,34 @@ export default function TestLabPage() {
                   Step Execution Results &amp; Outputs
                 </span>
                 {response?.result && (
-                  <span className="text-[11px] font-mono text-gray-500">
-                    {response.result.status} • {response.result.durationMs}ms
-                  </span>
+                  <div className="flex items-center gap-3">
+                    {response.result.status !== "SUCCESS" && (
+                      <button
+                        type="button"
+                        onClick={handleAnalyzeFailure}
+                        className="px-2.5 py-1 rounded-lg bg-[#2342FF]/10 text-[#2342FF] text-[11px] font-semibold flex items-center gap-1 hover:bg-[#2342FF]/20"
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        <span>Analyze Failure with AI</span>
+                      </button>
+                    )}
+                    <span className="text-[11px] font-mono text-gray-500">
+                      {response.result.status} • {response.result.durationMs}ms
+                    </span>
+                  </div>
                 )}
               </div>
+              {aiAnalysis && (
+                <div className="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200 text-xs space-y-1.5">
+                  <div className="font-bold text-indigo-950">
+                    AI Failure Diagnosis ({aiAnalysis.category}) — Reviewable Only
+                  </div>
+                  <p className="text-indigo-900">{aiAnalysis.summary}</p>
+                  <div className="text-[11px] text-indigo-800">
+                    Recommended Retry: {aiAnalysis.recommendedRetryPolicy?.maxRetries}x ({aiAnalysis.recommendedRetryPolicy?.backoffMs}ms) • Timeout: {aiAnalysis.recommendedTimeoutMs}ms
+                  </div>
+                </div>
+              )}
 
               {nodeResultsList.length === 0 ? (
                 <p className="text-xs text-gray-500 py-6 text-center">
